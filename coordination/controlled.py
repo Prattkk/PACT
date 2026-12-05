@@ -5,13 +5,6 @@
     C ctrl_shared_vote     communicating revision + deterministic vote
     D ctrl_shared_judge    communicating revision + the same LLM judge
 
-Pre-registration v4 adds two cells that give the judge exactly the vote's inputs (each
-specialist's revised direction and conviction, no factor evidence), so that adjudication can be
-compared with the vote under identical information:
-
-    B' ctrl_isolated_judge_views   isolated revision      + views-only LLM judge
-    D' ctrl_shared_judge_views     communicating revision + the same views-only judge
-
 First pass (identical in all cells): the frozen macro, narrative, fundamentals and technical
 specialists, the risk agent, and the cross-asset specialist with its own market evidence
 (agents/cross_asset_market.py), which never sees other views in the first pass.
@@ -63,14 +56,6 @@ JUDGE_PROMPT = (
     "-1|0|1, \"conviction\": 0..1, \"horizon\": \"1w\", \"rationale\": \"<=200 chars\"}."
 )
 
-JUDGE_VIEWS_PROMPT = (
-    "You are the portfolio adjudicator for a team of specialists. For each instrument the payload "
-    "lists every specialist's final direction (-1/0/1) and conviction (0..1). Weigh the "
-    "specialists' views and decide the team's position for the next week. Never invent data. Output "
-    "strict JSON: a list with one entry per instrument, {\"instrument\": SYMBOL, \"direction\": "
-    "-1|0|1, \"conviction\": 0..1, \"horizon\": \"1w\", \"rationale\": \"<=200 chars\"}."
-)
-
 
 def _views(d: AgentDecision) -> dict[str, dict[str, float]]:
     return {v.instrument: {"direction": v.direction, "conviction": round(v.conviction, 3)} for v in d.views}
@@ -80,7 +65,6 @@ class ControlledProtocol(CoordinationProtocol):
     name = "ctrl"
     shared: bool = False
     judge: bool = False
-    judge_evidence: bool = True      # False: the judge sees direction and conviction only (v4)
 
     def __init__(self, agents, llm_client, universe: tuple[str, ...]):
         super().__init__(agents)
@@ -129,19 +113,14 @@ class ControlledProtocol(CoordinationProtocol):
         return final
 
     def _judge(self, as_of: date, revised: dict[str, AgentDecision], vote: list[InstrumentView]):
-        def entry(n, d, sym):
-            v = d.view_for(sym)
-            e = {"agent": n, "direction": v.direction, "conviction": round(v.conviction, 3)}
-            if self.judge_evidence:
-                e["evidence"] = v.factors
-            return e
         payload = {"as_of": as_of.isoformat(), "instruments": {
-            sym: [entry(n, d, sym) for n, d in revised.items() if d.view_for(sym) is not None]
+            sym: [{"agent": n, "direction": d.view_for(sym).direction,
+                   "conviction": round(d.view_for(sym).conviction, 3), "evidence": d.view_for(sym).factors}
+                  for n, d in revised.items() if d.view_for(sym) is not None]
             for sym in self.universe}}
         tally("ctrl_judge", "calls")
         return views_from_llm_or_anchor(
-            self.llm, system_prompt=JUDGE_PROMPT if self.judge_evidence else JUDGE_VIEWS_PROMPT,
-            user_payload=payload, universe=self.universe,
+            self.llm, system_prompt=JUDGE_PROMPT, user_payload=payload, universe=self.universe,
             default_horizon="1w", anchor_views=vote, agent_name="ctrl_judge_parse", max_tokens=2000)
 
     def run(self, as_of: date) -> CoordinationResult:
@@ -155,9 +134,8 @@ class ControlledProtocol(CoordinationProtocol):
                                   per_agent_decisions=decisions)
 
 
-def _cell(key: str, shared: bool, judge: bool, judge_evidence: bool = True):
-    return type(key, (ControlledProtocol,), {"name": key, "shared": shared, "judge": judge,
-                                             "judge_evidence": judge_evidence})
+def _cell(key: str, shared: bool, judge: bool):
+    return type(key, (ControlledProtocol,), {"name": key, "shared": shared, "judge": judge})
 
 
 CONTROLLED = {
@@ -165,6 +143,4 @@ CONTROLLED = {
     "ctrl_isolated_judge": _cell("ctrl_isolated_judge", False, True),
     "ctrl_shared_vote": _cell("ctrl_shared_vote", True, False),
     "ctrl_shared_judge": _cell("ctrl_shared_judge", True, True),
-    "ctrl_isolated_judge_views": _cell("ctrl_isolated_judge_views", False, True, judge_evidence=False),
-    "ctrl_shared_judge_views": _cell("ctrl_shared_judge_views", True, True, judge_evidence=False),
 }

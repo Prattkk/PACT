@@ -90,19 +90,3 @@ def test_datedgpt_questions_for_new_prompts():
     from agents.cross_asset_market import SYSTEM_PROMPT
     assert DatedGPTScorer.kind(SYSTEM_PROMPT) == "v2"
     assert DatedGPTScorer.kind("You are the Macro Regime Agent. ...") == "v1"
-
-
-def test_views_only_judge_sees_exactly_the_votes_inputs():
-    """Pre-registration v4: B'/D' judges get direction and conviction only; revisions are unchanged."""
-    b, _ = _run("ctrl_isolated_judge")
-    bv, _ = _run("ctrl_isolated_judge_views")
-    d, _ = _run("ctrl_shared_judge")
-    dv, _ = _run("ctrl_shared_judge_views")
-    assert b[:4] == bv[:4] and d[:4] == dv[:4]                        # identical revision prompts
-    assert bv[4][0] == dv[4][0] != b[4][0]                            # one views-only judge prompt
-    assert "evidence" not in bv[4][0]
-    full, views = json.loads(b[4][1]), json.loads(bv[4][1])
-    for sym in U:
-        assert [set(e) for e in views["instruments"][sym]] == [{"agent", "direction", "conviction"}] * 5
-        assert [{k: v for k, v in e.items() if k != "evidence"} for e in full["instruments"][sym]] == \
-            views["instruments"][sym]
