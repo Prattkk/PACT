@@ -31,6 +31,14 @@ CELLS = {"A": "ctrl_isolated_vote", "B": "ctrl_isolated_judge", "C": "ctrl_share
 CONTRASTS = {"D-B": (("D", 1), ("B", -1)), "B-A": (("B", 1), ("A", -1)), "C-A": (("C", 1), ("A", -1)),
              "interaction": (("D", 1), ("B", -1), ("C", -1), ("A", 1))}
 PRINCIPAL = ("D-B", "B-A")
+# Pre-registration v4: views-only judge cells (the judge sees exactly the vote's inputs) and
+# replicated Claude runs. Contrasts involving B'/D' are added when those cells exist.
+EXTRA_CELLS = {"Bv": "ctrl_isolated_judge_views", "Dv": "ctrl_shared_judge_views"}
+EXTRA_CONTRASTS = {"Bv-A": (("Bv", 1), ("A", -1)), "B-Bv": (("B", 1), ("Bv", -1)),
+                   "Dv-Bv": (("Dv", 1), ("Bv", -1))}
+PRINCIPAL_V4 = ("D-B", "B-A", "Bv-A")
+GROUPS = {"sonnet": [f"frontier_r{k}" for k in range(2, 7)],
+          "haiku": [f"frontier_haiku_r{k}" for k in range(2, 12)]}
 MARGIN, ANN = 0.20, np.sqrt(252)
 
 
@@ -69,6 +77,52 @@ def contrasts(regime: str, w: str, n_boot: int = 2000) -> dict:
                          "hi90": float(hi90), "p": p, "cls": _cls(lo95, hi95, lo90, hi90)}
             if name in PRINCIPAL:
                 res[name].update({"simlo": float(lo975), "simhi": float(hi975)})
+        out[f"block{block}"] = res
+    return out
+
+
+def contrasts_multirun(regimes: list[str], w: str, n_boot: int = 2000) -> dict:
+    """Replicated runs (pre-registration v4): each draw resamples runs with replacement and applies
+    one common circular day-block resample to every run and cell, as in
+    evaluation.statistical_tests.multirun_sharpe_diff; a contrast is the mean over drawn runs."""
+    cells = dict(CELLS)
+    cells.update({k: c for k, c in EXTRA_CELLS.items()
+                  if all((RAW_DIR / f"{w}__{r}__{c}" / "excess_returns.parquet").exists() for r in regimes)})
+    names = list(cells)
+    frames = [pd.DataFrame({k: pd.read_parquet(RAW_DIR / f"{w}__{r}__{c}" / "excess_returns.parquet").iloc[:, 0]
+                            for k, c in cells.items()}).dropna() for r in regimes]
+    idx = frames[0].index
+    for f in frames[1:]:
+        idx = idx.intersection(f.index)
+    X = np.stack([f.loc[idx, names].to_numpy().T for f in frames])      # (R, C, T)
+    R, _, n = X.shape
+    sr = _sr(X)                                                          # (R, C)
+    cons = dict(CONTRASTS)
+    cons.update({k: v for k, v in EXTRA_CONTRASTS.items() if all(c in cells for c, _ in v)})
+    principal = [c for c in PRINCIPAL_V4 if c in cons]
+    a_sim = 0.05 / len(principal)
+    out = {"runs": regimes, "cells": cells, "T": n, "n_boot": n_boot, "principal": principal,
+           "simultaneous_level": 1 - a_sim,
+           "sharpe": {k: float(sr[:, j].mean()) for j, k in enumerate(names)},
+           "sharpe_per_run": {k: [float(x) for x in sr[:, j]] for j, k in enumerate(names)}}
+    for block in (5, 21, 63):
+        rng = np.random.default_rng(20261206)
+        draws = np.empty((n_boot, len(names)))
+        for k in range(n_boot):
+            runs = rng.integers(0, R, R)
+            bi = _circular_block_indices(n, block, rng)
+            draws[k] = _sr(X[:, :, bi])[runs].mean(0)
+        res = {}
+        for name, terms in cons.items():
+            per_run = sum(s * sr[:, names.index(c)] for c, s in terms)
+            obs = float(per_run.mean())
+            d = sum(s * draws[:, names.index(c)] for c, s in terms)
+            lo95, hi95, lo90, hi90, slo, shi = np.quantile(d, [0.025, 0.975, 0.05, 0.95, a_sim / 2, 1 - a_sim / 2])
+            res[name] = {"diff": obs, "lo": float(lo95), "hi": float(hi95), "lo90": float(lo90), "hi90": float(hi90),
+                         "p": float(np.mean(np.abs(d - d.mean()) >= abs(obs))), "cls": _cls(lo95, hi95, lo90, hi90),
+                         "npos": int((per_run > 0).sum()), "nruns": R, "per_run": [float(x) for x in per_run]}
+            if name in principal:
+                res[name].update({"simlo": float(slo), "simhi": float(shi)})
         out[f"block{block}"] = res
     return out
 
@@ -113,8 +167,8 @@ def _unanimous(revised: dict, sym: str):
     return dirs[0] if len(dirs) >= 2 and len(set(dirs)) == 1 else None
 
 
-def mechanisms(regime: str, w: str) -> dict:
-    R = {k: replay(regime, c, w) for k, c in CELLS.items()}
+def mechanisms(regime: str, w: str, extra: bool = False) -> dict:
+    R = {k: replay(regime, c, w) for k, c in {**CELLS, **(EXTRA_CELLS if extra else {})}.items()}
     dates = sorted(R["A"]["final"])
     revised_specs = ("macro_regime", "narrative_event", "fundamentals_carry", "cross_asset_transmission")
 
@@ -149,15 +203,49 @@ def mechanisms(regime: str, w: str) -> dict:
                                       if s.endswith(("unparseable", "call_failed"))} for k in R},
         "n_decisions": len(dates),
     }
+    if extra:   # views-only judge: does it reproduce the vote it shares its inputs with?
+        out["identical_revisions_B_Bv"] = all(R["B"]["revised"][d] == R["Bv"]["revised"][d] for d in dates)
+        out["final_direction_differs"].update({
+            f"{x}-{y}": share(lambda d, s, x=x, y=y: R[x]["final"][d][s] != R[y]["final"][d][s])
+            for x, y in (("Bv", "A"), ("B", "Bv"), ("Dv", "C"))})
+    return out
+
+
+def _mean_mechanisms(per_run: list[dict]) -> dict:
+    """Average numeric mechanism measures over runs; booleans must hold in every run."""
+    out = {}
+    for k, v in per_run[0].items():
+        vals = [m[k] for m in per_run]
+        if isinstance(v, bool):
+            out[k] = all(vals)
+        elif isinstance(v, (int, float)):
+            out[k] = float(np.mean(vals))
+        elif isinstance(v, dict) and all(isinstance(x, (int, float)) for x in v.values()):
+            out[k] = {kk: float(np.mean([m[k][kk] for m in per_run])) for kk in v}
+        else:
+            out[k] = vals
     return out
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--regime", default="clean")
+    ap.add_argument("--group", choices=sorted(GROUPS), help="replicated Claude runs (pre-registration v4)")
     ap.add_argument("--window", default="b")
     ap.add_argument("--no-replay", action="store_true")
     a = ap.parse_args()
+    if a.group:
+        regs = [r for r in GROUPS[a.group]
+                if (RAW_DIR / f"{a.window}__{r}__{CELLS['D']}" / "excess_returns.parquet").exists()]
+        out = {"group": a.group, "window": a.window, "contrasts": contrasts_multirun(regs, a.window)}
+        if not a.no_replay:
+            extra = "Bv" in out["contrasts"]["cells"]
+            per_run = [mechanisms(r, a.window, extra=extra) for r in regs]
+            out["mechanisms"] = _mean_mechanisms(per_run)
+            out["mechanisms_per_run"] = per_run
+        (TABLES_DIR / f"controlled_{a.group}.json").write_text(json.dumps(out, indent=1, default=float))
+        print(json.dumps(out["contrasts"]["block21"], indent=1))
+        return
     out = {"regime": a.regime, "window": a.window, "contrasts": contrasts(a.regime, a.window)}
     if not a.no_replay:
         out["mechanisms"] = mechanisms(a.regime, a.window)
