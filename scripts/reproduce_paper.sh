@@ -15,6 +15,12 @@ set -e
 : "${PX_B:?set PX_B to the 2022-2024 price snapshot directory}"
 : "${PX_C:?set PX_C to the 2016-2021 price snapshot directory}"
 export PACT_PX_DIR="$PX_B"
+# One technical factor (a GARCH volatility forecast) is passed to the debate and judge prompts at
+# full precision, and its last digits depend on which OpenBLAS kernel the CPU selects. The runs
+# were made with the AVX-512 "SkylakeX" kernel; pinning it makes the prompts, and therefore the
+# cache lookups, reproducible on other x86-64 CPUs with AVX-512. Without it the debate and judge
+# cells report cache misses (the matched protocols are unaffected).
+export OPENBLAS_CORETYPE="${OPENBLAS_CORETYPE:-SKYLAKEX}"
 cd "$(dirname "$0")/.."
 # SHA-256 of the tarball: see README. -> data/cache/llm/{claude-sonnet-5-5, claude-haiku-5-5,
 #   datedgpt-instruct-scorer-v1, datedgpt-instruct-nameonly-scorer-v1}

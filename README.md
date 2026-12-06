@@ -177,6 +177,19 @@ audit are in `docs/public_code_audit.md`. Prices come from Yahoo Finance and are
 redistributed; `docs/run_manifest.json` records a SHA-256 hash of every price series
 used, so a fresh download can be verified before rerunning.
 
+### Numerical environment (found in the December 2026 revision)
+
+The technical specialist's GARCH(1,1) volatility forecast enters the debate and judge prompts at
+full precision. Its last digits depend on the OpenBLAS kernel the CPU selects (for example
+`0.1731038315708259` with the SkylakeX kernel and `0.173103834256224` with the Haswell kernel
+for SPY on 2022-03-04), so on a different CPU those prompts hash differently and the cached
+responses are not found. All reported runs used the SkylakeX kernel; `scripts/reproduce_paper.sh`
+now exports `OPENBLAS_CORETYPE=SKYLAKEX`, which reproduces the prompts on x86-64 CPUs with
+AVX-512. The matched protocols (ensemble, pipeline, placebo, conviction gate) and the revision
+prompts of the controlled experiment do not contain this factor and are unaffected. Library
+versions of the December runs are in `docs/environment_v4.txt`. A future version should round
+factor values before they enter a prompt.
+
 ## Reproducibility (spec §8)
 
 - All LLM responses cached as JSON keyed by SHA-256 of the canonicalized

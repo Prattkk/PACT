@@ -42,6 +42,9 @@ def adjusted(regime: str, protocol: str, borrow: float = 0.0, extra_bp: dict | N
     d = RAW_DIR / f"b__{regime}__{protocol}"
     if not (d / "excess_returns.parquet").exists():
         return None
+    stats = json.loads((d / "metadata.json").read_text()).get("llm_stats", {})
+    if any(v for k, v in stats.items() if k.endswith(":call_failed")):
+        raise RuntimeError(f"{d.name}: responses missing from the cache (see README: OPENBLAS_CORETYPE)")
     ex = pd.read_parquet(d / "excess_returns.parquet").iloc[:, 0]
     w = pd.read_parquet(d / "weights.parquet")
     out = ex.copy()

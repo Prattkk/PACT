@@ -22,6 +22,20 @@ from scripts._common import RAW_DIR, TABLES_DIR
 CLS = {"practically equivalent": "E", "meaningful gain excluded": "X", "improvement": "I",
        "inconclusive": "?", "harm": "H"}
 PENDING = r"\pending"
+WORDS = {"E": "equivalent", "X": "gain excluded", "?": "inconclusive", "I": "improvement"}
+
+
+def verdict(cls, sim_lo=None):
+    """Plain-word class for the simplified tables. An improvement that does not survive the
+    simultaneous interval is labelled as unadjusted."""
+    c = CLS.get(cls, cls)
+    if c == "I" and not (sim_lo is not None and sim_lo > 0):
+        return "positive (unadjusted)"
+    return WORDS.get(c, c)
+
+
+def ci(lo, hi):
+    return r"$[" + f"{lo:+.2f},\\,{hi:+.2f}".replace("+", "") + "]$"
 
 
 def J(name):
@@ -132,6 +146,27 @@ def main() -> None:
                     N[k + ".cls"], N[k + ".runs"] = r["class"], str(r["n_runs"])
     if lines:
         (out / "tab_main2.tex").write_text("\n".join(lines) + "\n")
+    if rob:   # simplified main table: Claude groups only, verdict in words
+        rows3 = []
+        labs3 = [("sequential_pipeline:independent_ensemble", "Pipeline vs ensemble"),
+                 ("pipeline_placebo:independent_ensemble", "Placebo vs ensemble (added voter)"),
+                 ("sequential_pipeline:pipeline_placebo", "Pipeline vs placebo (communication)"),
+                 ("hierarchical:independent_ensemble", "Conviction gate vs ensemble"),
+                 ("debate:independent_ensemble", "Debate judge vs ensemble")]
+        for kk, lab in labs3:
+            cells = []
+            for g in ("sonnet", "haiku"):
+                r = rob["b"].get(f"{g}:{kk}")
+                if not r:
+                    cells += ["--", "--", "--"]
+                    continue
+                b21 = r["b21"]
+                sim = r["ci_simultaneous"][0]
+                cells += [num(b21["diff"]), ci(b21["ci_lo"], b21["ci_hi"]), verdict(r["class"], sim)]
+            if kk.startswith("debate"):
+                rows3.append(r"\midrule")
+            rows3.append(lab + " & " + " & ".join(cells) + r" \\")
+        (out / "tab_main3.tex").write_text("\n".join(rows3) + "\n")
 
     # ---- bootstrap validation -----------------------------------------------------------------
     bv = J("bootstrap_validation")
@@ -368,6 +403,74 @@ def main() -> None:
         mk = json.loads(man.read_text())["cached_responses_by_model_key"]
         for fam in ("sonnet", "haiku"):
             N[f"calls.{fam}"] = f"{sum(n for k, n in mk.items() if k.startswith(f'claude-{fam}') and '|run=' in k):,}"
+
+    # ---- controlled experiment with Claude, views-only judge (pre-registration v4) ----------------
+    clabels = [("D-B", r"D$-$B: communication, judge fixed", True),
+               ("B-A", r"B$-$A: judge with factors vs vote", True),
+               ("Bv-A", r"B$'-$A: judge vs vote, same inputs", True),
+               ("C-A", r"C$-$A: communication, vote fixed", False),
+               ("B-Bv", r"B$-$B$'$: factors shown to the judge", False),
+               ("Dv-Bv", r"D$'-$B$'$: communication, views-only judge", False),
+               ("interaction", r"(D$-$B)$-$(C$-$A)", False)]
+    cgroups = [(g, J(f"controlled_{g}")) for g in ("sonnet", "haiku")]
+    cgroups = [(g, c) for g, c in cgroups if c]
+    if cgroups:
+        rows = []
+        for name, lab, principal in clabels:
+            cells = []
+            for g, c in cgroups:
+                r = c["contrasts"]["block21"].get(name)
+                if r is None:
+                    cells += ["--", "--", "--", "--"]
+                    continue
+                k = f"cc.{g}.{name.replace('-', '')}"
+                N[k + ".diff"], N[k + ".lo"], N[k + ".hi"], N[k + ".cls"] = num(r["diff"]), num(r["lo"]), num(r["hi"]), r["cls"]
+                N[k + ".lo90"], N[k + ".hi90"] = num(r["lo90"]), num(r["hi90"])
+                N[k + ".npos"], N[k + ".nruns"] = str(r["npos"]), str(r["nruns"])
+                N[k + ".stable"] = "yes" if len({c["contrasts"][f"block{b}"][name]["cls"] for b in (5, 21, 63)}) == 1 else "no"
+                if "simlo" in r:
+                    N[k + ".simlo"], N[k + ".simhi"] = num(r["simlo"]), num(r["simhi"])
+                cells += [num(r["diff"]), f"{r['npos']}/{r['nruns']}", ci(r["lo"], r["hi"]),
+                          verdict(r["cls"], r.get("simlo") if principal else None)]
+            rows.append(lab + " & " + " & ".join(cells) + r" \\")
+            if name == "Bv-A":
+                rows.append(r"\midrule")
+        (out / "tab_ctrl_claude.tex").write_text("\n".join(rows) + "\n")
+        for g, c in cgroups:
+            N[f"cc.{g}.nruns"] = str(len(c["contrasts"]["runs"]))
+            for cl, v in c["contrasts"]["sharpe"].items():
+                N[f"cc.{g}.sr.{cl}"] = num(v)
+            m = c.get("mechanisms")
+            if m:
+                N[f"cc.{g}.revchg.iso"] = pct(m["revision_changes_direction_isolated"], 1)
+                N[f"cc.{g}.revchg.shared"] = pct(m["revision_changes_direction_shared"], 1)
+                N[f"cc.{g}.revdiff"] = pct(m["revised_direction_differs_shared_vs_isolated"], 1)
+                for kk, v in m["final_direction_differs"].items():
+                    N[f"cc.{g}.finaldiff.{kk.replace('-', '')}"] = pct(v, 1)
+                N[f"cc.{g}.unan"] = pct(m["unanimous_share"], 0)
+                for cl, v in m["follows_unanimous"].items():
+                    N[f"cc.{g}.follow.{cl}"] = pct(v, 0)
+                N[f"cc.{g}.identical"] = "yes" if (m["identical_revisions_A_B"] and m["identical_revisions_C_D"]
+                                                   and m["identical_first_pass"]) else "NO"
+                N[f"cc.{g}.replay"] = f"{max(m['replay_max_abs_diff'].values()):.1e}"
+    ca = J("cost_assumptions")
+    if ca:
+        N["costsens.nchanges"] = str(ca["n_changes"])
+        N["costsens.maxshift"] = num(ca["max_abs_shift"], sign=False)
+        N["costsens.nrows"] = str(len(ca["rows"]))
+        for kk, row in ca["rows"].items():
+            g, a_, b_ = kk.split(":")
+            for sc, v in row.items():
+                N[f"costsens.{g}.{key(a_)}.{key(b_)}.{sc.replace('_', '')}"] = num(v["diff"])
+    for g, r in (("sonnet", "frontier_r2"), ("haiku", "frontier_haiku_r2")):
+        us = J(f"universe_sensitivity_{r}")
+        if us and "diffs" in us:
+            base = J(f"sensitivity_{r}")
+            for kk, d in us["diffs"].items():
+                a_, b_ = kk.split(":")
+                vals = list(d.values())
+                N[f"univ.{g}.{key(a_)}.{key(b_)}.lo"], N[f"univ.{g}.{key(a_)}.{key(b_)}.hi"] = num(min(vals)), num(max(vals))
+                N[f"univ.{g}.{key(a_)}.{key(b_)}.npos"] = str(sum(v > 0 for v in vals))
 
     # ---- controlled 2x2 (pre-registration v3) ----------------------------------------------------
     ct = J("controlled_clean")
