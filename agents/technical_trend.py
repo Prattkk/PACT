@@ -7,6 +7,7 @@ control variable in the modality ablation, so do not add news here.
 from __future__ import annotations
 
 import json
+import os
 from datetime import date, timedelta
 
 import numpy as np
@@ -99,7 +100,10 @@ class TechnicalTrendAgent(BaseAgent):
         return views
 
     def _rationale(self, sym: str, f: dict[str, float], direction: int, conv: float) -> str:
-        if self.llm is None:
+        # PACT_SKIP_RATIONALE=1 skips the explanatory call (pre-registration v4 runs). The rationale
+        # never enters a position or another agent's prompt, and offline replays fall back to this
+        # text anyway because rationale responses are not part of the released cache.
+        if self.llm is None or os.environ.get("PACT_SKIP_RATIONALE") == "1":
             return f"deterministic anchor: dir={direction}, conv={conv:.2f}"
         prompt = (
             f"Instrument {sym}. Technical factors:\n{json.dumps(f, indent=2)}\n"
