@@ -30,7 +30,7 @@ def verdict(cls, sim_lo=None):
     simultaneous interval is labelled as unadjusted."""
     c = CLS.get(cls, cls)
     if c == "I" and not (sim_lo is not None and sim_lo > 0):
-        return "positive (unadjusted)"
+        return "positive$^{*}$"
     return WORDS.get(c, c)
 
 
@@ -149,8 +149,8 @@ def main() -> None:
     if rob:   # simplified main table: Claude groups only, verdict in words
         rows3 = []
         labs3 = [("sequential_pipeline:independent_ensemble", "Pipeline vs ensemble"),
-                 ("pipeline_placebo:independent_ensemble", "Placebo vs ensemble (added voter)"),
-                 ("sequential_pipeline:pipeline_placebo", "Pipeline vs placebo (communication)"),
+                 ("pipeline_placebo:independent_ensemble", "Placebo vs ensemble"),
+                 ("sequential_pipeline:pipeline_placebo", "Pipeline vs placebo"),
                  ("hierarchical:independent_ensemble", "Conviction gate vs ensemble"),
                  ("debate:independent_ensemble", "Debate judge vs ensemble")]
         for kk, lab in labs3:
@@ -471,6 +471,7 @@ def main() -> None:
                 vals = list(d.values())
                 N[f"univ.{g}.{key(a_)}.{key(b_)}.lo"], N[f"univ.{g}.{key(a_)}.{key(b_)}.hi"] = num(min(vals)), num(max(vals))
                 N[f"univ.{g}.{key(a_)}.{key(b_)}.npos"] = str(sum(v > 0 for v in vals))
+                N[f"univ.{g}.{key(a_)}.{key(b_)}.nneg"] = str(sum(v < 0 for v in vals))
 
     # ---- controlled 2x2 (pre-registration v3) ----------------------------------------------------
     ct = J("controlled_clean")

@@ -80,4 +80,18 @@ python -m scripts.export_paper             # -> results/paper_tex/ (numbers.tex,
 #   keys and tab_loo/tab_altdata stay \pending: they come from exploratory pre-freeze runs that are not
 #   in the release and are not used in the paper)
 # (maintainers: python -m scripts.build_cache_release rebuilds release/confirmatory_llm_cache.tar.gz)
+
+# ---- pre-registration v4 (docs/preregistration_v4.md): controlled experiment with Claude Haiku,
+# views-only judge, cost and universe sensitivities. No API calls: responses come from
+# release/v4_controlled_haiku_cache.tar.gz (SHA-256 in README).
+tar xzf release/v4_controlled_haiku_cache.tar.gz
+export PACT_SKIP_RATIONALE=1     # the explanatory call of the technical specialist is not cached and never affects a position
+for R in $(seq -f "frontier_haiku_r%g" 2 11); do
+  for p in ctrl_isolated_vote ctrl_shared_vote ctrl_isolated_judge ctrl_shared_judge ctrl_isolated_judge_views ctrl_shared_judge_views; do cell $R $p; done
+done
+python -m scripts.analyze_controlled --group haiku
+python -m scripts.analyze_cost_assumptions
+for R in frontier_r2 frontier_haiku_r2; do python -m scripts.run_universe_sensitivity --regime $R; done
+unset PACT_SKIP_RATIONALE
+
 python -m scripts.export_v2                # -> results/paper_tex/ (numbers_v2.tex, tab_main2/unused/cost2, fig_flow.pdf)

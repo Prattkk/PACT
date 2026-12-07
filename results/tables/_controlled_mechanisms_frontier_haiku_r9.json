@@ -1,0 +1,58 @@
+{
+ "identical_revisions_A_B": true,
+ "identical_revisions_C_D": true,
+ "identical_first_pass": true,
+ "revision_changes_direction_isolated": 0.04633757961783439,
+ "revision_changes_direction_shared": 0.1445859872611465,
+ "revised_direction_differs_shared_vs_isolated": 0.13471337579617834,
+ "final_direction_differs": {
+  "C-A": 0.08726114649681528,
+  "B-A": 0.39171974522292996,
+  "D-B": 0.17579617834394903,
+  "D-C": 0.3414012738853503,
+  "Bv-A": 0.3159235668789809,
+  "B-Bv": 0.2070063694267516,
+  "Dv-C": 0.2910828025477707
+ },
+ "unanimous_share": 0.36942675159235666,
+ "follows_unanimous": {
+  "A": 1.0,
+  "B": 0.8672413793103448,
+  "C": 1.0,
+  "D": 0.8522571819425444,
+  "Bv": 0.9637931034482758,
+  "Dv": 0.9521203830369357
+ },
+ "mean_abs_net_calls": {
+  "A": 4.777070063694268,
+  "B": 3.286624203821656,
+  "C": 4.649681528662421,
+  "D": 3.2229299363057327,
+  "Bv": 3.4968152866242037,
+  "Dv": 3.484076433121019
+ },
+ "replay_max_abs_diff": {
+  "A": 8.881784197001252e-16,
+  "B": 0.0,
+  "C": 6.661338147750939e-16,
+  "D": 0.0,
+  "Bv": 0.0,
+  "Dv": 0.0
+ },
+ "unparseable_or_failed": {
+  "A": {},
+  "B": {},
+  "C": {
+   "fundamentals_carry_revision:unparseable": 3
+  },
+  "D": {
+   "fundamentals_carry_revision:unparseable": 3
+  },
+  "Bv": {},
+  "Dv": {
+   "fundamentals_carry_revision:unparseable": 3
+  }
+ },
+ "n_decisions": 157,
+ "identical_revisions_B_Bv": true
+}

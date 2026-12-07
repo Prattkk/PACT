@@ -1,0 +1,333 @@
+{
+ "scenarios": {
+  "base": {},
+  "borrow50": {
+   "borrow": 0.005
+  },
+  "borrow100": {
+   "borrow": 0.01
+  },
+  "btc_uso_double": {
+   "extra_bp": {
+    "BTC": 15.0,
+    "USO": 15.0
+   }
+  }
+ },
+ "rows": {
+  "sonnet:sequential_pipeline:independent_ensemble": {
+   "base": {
+    "diff": -0.059961489743937516,
+    "ci_lo": -0.25232225281629733,
+    "ci_hi": 0.11472341742691818,
+    "class": "meaningful gain excluded",
+    "n_runs": 5
+   },
+   "borrow50": {
+    "diff": -0.06032738087116214,
+    "ci_lo": -0.2533103718108377,
+    "ci_hi": 0.114478872492497,
+    "class": "meaningful gain excluded",
+    "n_runs": 5
+   },
+   "borrow100": {
+    "diff": -0.06069323313609722,
+    "ci_lo": -0.25382451419927216,
+    "ci_hi": 0.11423424445259302,
+    "class": "meaningful gain excluded",
+    "n_runs": 5
+   },
+   "btc_uso_double": {
+    "diff": -0.06003663444709142,
+    "ci_lo": -0.2526246908604456,
+    "ci_hi": 0.1148718217831667,
+    "class": "meaningful gain excluded",
+    "n_runs": 5
+   }
+  },
+  "sonnet:pipeline_placebo:independent_ensemble": {
+   "base": {
+    "diff": -0.10072332135922898,
+    "ci_lo": -0.28824484003731093,
+    "ci_hi": 0.0656379249040677,
+    "class": "meaningful gain excluded",
+    "n_runs": 5
+   },
+   "borrow50": {
+    "diff": -0.10114791462596776,
+    "ci_lo": -0.28918460793635126,
+    "ci_hi": 0.06475958346265544,
+    "class": "meaningful gain excluded",
+    "n_runs": 5
+   },
+   "borrow100": {
+    "diff": -0.10157242631689231,
+    "ci_lo": -0.2898900853573918,
+    "ci_hi": 0.0647492066978407,
+    "class": "meaningful gain excluded",
+    "n_runs": 5
+   },
+   "btc_uso_double": {
+    "diff": -0.1002912691380627,
+    "ci_lo": -0.28816449050297793,
+    "ci_hi": 0.06572449881469843,
+    "class": "meaningful gain excluded",
+    "n_runs": 5
+   }
+  },
+  "sonnet:sequential_pipeline:pipeline_placebo": {
+   "base": {
+    "diff": 0.0407618316152915,
+    "ci_lo": -0.0702011944898636,
+    "ci_hi": 0.16081080032751785,
+    "class": "practically equivalent",
+    "n_runs": 5
+   },
+   "borrow50": {
+    "diff": 0.04082053375480561,
+    "ci_lo": -0.07026400659773933,
+    "ci_hi": 0.16095012592632826,
+    "class": "practically equivalent",
+    "n_runs": 5
+   },
+   "borrow100": {
+    "diff": 0.04087919318079509,
+    "ci_lo": -0.07023599427962648,
+    "ci_hi": 0.1611256228485286,
+    "class": "practically equivalent",
+    "n_runs": 5
+   },
+   "btc_uso_double": {
+    "diff": 0.04025463469097128,
+    "ci_lo": -0.07123291835998495,
+    "ci_hi": 0.1598851360591006,
+    "class": "practically equivalent",
+    "n_runs": 5
+   }
+  },
+  "sonnet:hierarchical:independent_ensemble": {
+   "base": {
+    "diff": 0.05812815641284809,
+    "ci_lo": -0.02430115640664991,
+    "ci_hi": 0.14593716784891247,
+    "class": "practically equivalent",
+    "n_runs": 5
+   },
+   "borrow50": {
+    "diff": 0.05825071207493485,
+    "ci_lo": -0.024252551695367018,
+    "ci_hi": 0.14605481024584838,
+    "class": "practically equivalent",
+    "n_runs": 5
+   },
+   "borrow100": {
+    "diff": 0.05837337317286312,
+    "ci_lo": -0.02425601796122492,
+    "ci_hi": 0.1461725904550313,
+    "class": "practically equivalent",
+    "n_runs": 5
+   },
+   "btc_uso_double": {
+    "diff": 0.056045034595405954,
+    "ci_lo": -0.026331237217088986,
+    "ci_hi": 0.14509433037235434,
+    "class": "practically equivalent",
+    "n_runs": 5
+   }
+  },
+  "sonnet:debate:independent_ensemble": {
+   "base": {
+    "diff": 0.22327787575741068,
+    "ci_lo": -0.021877891514201487,
+    "ci_hi": 0.4963229311956025,
+    "class": "inconclusive",
+    "n_runs": 5
+   },
+   "borrow50": {
+    "diff": 0.22334055633268565,
+    "ci_lo": -0.02184475234211994,
+    "ci_hi": 0.49640470538377535,
+    "class": "inconclusive",
+    "n_runs": 5
+   },
+   "borrow100": {
+    "diff": 0.22340304360260146,
+    "ci_lo": -0.02162799435260697,
+    "ci_hi": 0.4963074412779316,
+    "class": "inconclusive",
+    "n_runs": 5
+   },
+   "btc_uso_double": {
+    "diff": 0.23710189895407777,
+    "ci_lo": -0.006924846393451003,
+    "ci_hi": 0.510549028446501,
+    "class": "inconclusive",
+    "n_runs": 5
+   }
+  },
+  "haiku:sequential_pipeline:independent_ensemble": {
+   "base": {
+    "diff": -0.07990873589220274,
+    "ci_lo": -0.3053367667200836,
+    "ci_hi": 0.1297334000236405,
+    "class": "meaningful gain excluded",
+    "n_runs": 10
+   },
+   "borrow50": {
+    "diff": -0.08140667832653059,
+    "ci_lo": -0.3073507019691127,
+    "ci_hi": 0.1284139777478913,
+    "class": "meaningful gain excluded",
+    "n_runs": 10
+   },
+   "borrow100": {
+    "diff": -0.08290425021287724,
+    "ci_lo": -0.30938789301499653,
+    "ci_hi": 0.12727605694210767,
+    "class": "meaningful gain excluded",
+    "n_runs": 10
+   },
+   "btc_uso_double": {
+    "diff": -0.07832363183703261,
+    "ci_lo": -0.3041476694944067,
+    "ci_hi": 0.13198921740321967,
+    "class": "meaningful gain excluded",
+    "n_runs": 10
+   }
+  },
+  "haiku:pipeline_placebo:independent_ensemble": {
+   "base": {
+    "diff": -0.0394869349439454,
+    "ci_lo": -0.29324386060197954,
+    "ci_hi": 0.18656424596520804,
+    "class": "meaningful gain excluded",
+    "n_runs": 10
+   },
+   "borrow50": {
+    "diff": -0.04054132787378845,
+    "ci_lo": -0.2943681687932556,
+    "ci_hi": 0.18526265886659055,
+    "class": "meaningful gain excluded",
+    "n_runs": 10
+   },
+   "borrow100": {
+    "diff": -0.04159538388817939,
+    "ci_lo": -0.2954922896196477,
+    "ci_hi": 0.18399513092868744,
+    "class": "meaningful gain excluded",
+    "n_runs": 10
+   },
+   "btc_uso_double": {
+    "diff": -0.034817561453912016,
+    "ci_lo": -0.28717321081985014,
+    "ci_hi": 0.19080708424043755,
+    "class": "meaningful gain excluded",
+    "n_runs": 10
+   }
+  },
+  "haiku:sequential_pipeline:pipeline_placebo": {
+   "base": {
+    "diff": -0.04042180094825733,
+    "ci_lo": -0.1940292076957537,
+    "ci_hi": 0.10869443441199562,
+    "class": "practically equivalent",
+    "n_runs": 10
+   },
+   "borrow50": {
+    "diff": -0.04086535045274215,
+    "ci_lo": -0.19467908060682612,
+    "ci_hi": 0.10823403211920886,
+    "class": "practically equivalent",
+    "n_runs": 10
+   },
+   "borrow100": {
+    "diff": -0.041308866324697865,
+    "ci_lo": -0.1948058582208243,
+    "ci_hi": 0.10789175471747497,
+    "class": "practically equivalent",
+    "n_runs": 10
+   },
+   "btc_uso_double": {
+    "diff": -0.043506070383120606,
+    "ci_lo": -0.19574600896377425,
+    "ci_hi": 0.10526398558550105,
+    "class": "practically equivalent",
+    "n_runs": 10
+   }
+  },
+  "haiku:hierarchical:independent_ensemble": {
+   "base": {
+    "diff": 0.0029444215432952777,
+    "ci_lo": -0.0506233267468276,
+    "ci_hi": 0.05188868827204154,
+    "class": "practically equivalent",
+    "n_runs": 10
+   },
+   "borrow50": {
+    "diff": 0.0029685179923050493,
+    "ci_lo": -0.05055382618292394,
+    "ci_hi": 0.0518468374615056,
+    "class": "practically equivalent",
+    "n_runs": 10
+   },
+   "borrow100": {
+    "diff": 0.0029925829951671203,
+    "ci_lo": -0.05046548860240336,
+    "ci_hi": 0.05180674481819255,
+    "class": "practically equivalent",
+    "n_runs": 10
+   },
+   "btc_uso_double": {
+    "diff": 0.002500154257700881,
+    "ci_lo": -0.05158641252638099,
+    "ci_hi": 0.051526854751231616,
+    "class": "practically equivalent",
+    "n_runs": 10
+   }
+  },
+  "haiku:debate:independent_ensemble": {
+   "base": {
+    "diff": 0.28218178161349783,
+    "ci_lo": 0.015735509821515697,
+    "ci_hi": 0.5480398998495005,
+    "class": "improvement",
+    "n_runs": 10
+   },
+   "borrow50": {
+    "diff": 0.2810973554099989,
+    "ci_lo": 0.013716504180959977,
+    "ci_hi": 0.5462742877918323,
+    "class": "improvement",
+    "n_runs": 10
+   },
+   "borrow100": {
+    "diff": 0.280012367190318,
+    "ci_lo": 0.0116972667329958,
+    "ci_hi": 0.545174735211226,
+    "class": "improvement",
+    "n_runs": 10
+   },
+   "btc_uso_double": {
+    "diff": 0.29611812004834803,
+    "ci_lo": 0.027186570731336818,
+    "ci_hi": 0.5623525622297679,
+    "class": "improvement",
+    "n_runs": 10
+   }
+  }
+ },
+ "classification_changes": {
+  "sonnet:sequential_pipeline:independent_ensemble": {},
+  "sonnet:pipeline_placebo:independent_ensemble": {},
+  "sonnet:sequential_pipeline:pipeline_placebo": {},
+  "sonnet:hierarchical:independent_ensemble": {},
+  "sonnet:debate:independent_ensemble": {},
+  "haiku:sequential_pipeline:independent_ensemble": {},
+  "haiku:pipeline_placebo:independent_ensemble": {},
+  "haiku:sequential_pipeline:pipeline_placebo": {},
+  "haiku:hierarchical:independent_ensemble": {},
+  "haiku:debate:independent_ensemble": {}
+ },
+ "n_changes": 0,
+ "max_abs_shift": 0.013936338434850204
+}

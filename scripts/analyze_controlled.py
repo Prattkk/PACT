@@ -240,7 +240,12 @@ def main() -> None:
         out = {"group": a.group, "window": a.window, "contrasts": contrasts_multirun(regs, a.window)}
         if not a.no_replay:
             extra = "Bv" in out["contrasts"]["cells"]
-            per_run = [mechanisms(r, a.window, extra=extra) for r in regs]
+            per_run = []
+            for r in regs:      # one file per run, so an interrupted replay resumes
+                f = TABLES_DIR / f"_controlled_mechanisms_{r}.json"
+                if not f.exists():
+                    f.write_text(json.dumps(mechanisms(r, a.window, extra=extra), indent=1, default=float))
+                per_run.append(json.loads(f.read_text()))
             out["mechanisms"] = _mean_mechanisms(per_run)
             out["mechanisms_per_run"] = per_run
         (TABLES_DIR / f"controlled_{a.group}.json").write_text(json.dumps(out, indent=1, default=float))

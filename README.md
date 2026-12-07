@@ -177,6 +177,23 @@ audit are in `docs/public_code_audit.md`. Prices come from Yahoo Finance and are
 redistributed; `docs/run_manifest.json` records a SHA-256 hash of every price series
 used, so a fresh download can be verified before rerunning.
 
+### December 2026 revision (pre-registration v4)
+
+Run after three workshop reviews; the plan (`docs/preregistration_v4.md`) was committed before any
+of it ran.
+
+| Analysis | Script | Output |
+|---|---|---|
+| Controlled experiment with Claude Haiku 5.5, ten runs, six cells (A, B, C, D and the views-only judge cells B', D') | `run_ablation_matrix --protocol ctrl_*`, `analyze_controlled --group haiku` | `results/tables/controlled_haiku.json` |
+| Borrow fee and asset-specific cost sensitivity | `analyze_cost_assumptions` | `results/tables/cost_assumptions.json` |
+| Each instrument held at zero weight (run 2 of each model) | `run_universe_sensitivity` | `results/tables/universe_sensitivity_*.json` |
+
+Responses: `release/v4_controlled_haiku_cache.tar.gz` (21,892 Haiku responses; SHA-256
+`38c228846306066fa29e92001d2c3af135ac51c1bdde88652e16e8f80f387928`). About 1,500 of them come
+from a launch that was stopped and restarted under the pinned numerical kernel (next section) and
+are not used by any cell. The 60 cells are listed with value hashes in `docs/run_manifest_v4.json`.
+The Sonnet version of the controlled experiment was not run.
+
 ### Numerical environment (found in the December 2026 revision)
 
 The technical specialist's GARCH(1,1) volatility forecast enters the debate and judge prompts at
