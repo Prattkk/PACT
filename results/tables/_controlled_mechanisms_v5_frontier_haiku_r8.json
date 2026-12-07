@@ -1,0 +1,60 @@
+{
+ "identical_revisions_A_E": true,
+ "identical_revisions_C_F": true,
+ "final_direction_differs": {
+  "E-A": 0.1178343949044586,
+  "E-B": 0.3662420382165605,
+  "B-A": 0.38089171974522296,
+  "F-E": 0.11210191082802548,
+  "F-C": 0.10191082802547771
+ },
+ "follows_unanimous": {
+  "A": 1.0,
+  "B": 0.875,
+  "C": 1.0,
+  "E": 1.0,
+  "F": 1.0
+ },
+ "final_flat_share": {
+  "A": 0.07643312101910828,
+  "B": 0.42420382165605097,
+  "C": 0.05923566878980892,
+  "E": 0.09490445859872612,
+  "F": 0.08152866242038216
+ },
+ "split_share": 0.619108280254777,
+ "differs_from_vote_when_split": {
+  "B": 0.5133744855967078,
+  "E": 0.18930041152263374
+ },
+ "mean_abs_net_calls": {
+  "A": 4.751592356687898,
+  "B": 3.337579617834395,
+  "C": 4.554140127388535,
+  "E": 4.56687898089172,
+  "F": 4.509554140127388
+ },
+ "replay_max_abs_diff": {
+  "A": 6.661338147750939e-16,
+  "B": 0.0,
+  "C": 6.661338147750939e-16,
+  "E": 0.0,
+  "F": 0.0
+ },
+ "unparseable_or_failed": {
+  "A": {},
+  "B": {},
+  "C": {
+   "fundamentals_carry_revision:unparseable": 1
+  },
+  "E": {},
+  "F": {
+   "fundamentals_carry_revision:unparseable": 1
+  }
+ },
+ "adjudicator_calls": {
+  "E": 1570,
+  "F": 1570
+ },
+ "n_decisions": 157
+}

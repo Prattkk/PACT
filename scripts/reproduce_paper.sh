@@ -21,6 +21,9 @@ export PACT_PX_DIR="$PX_B"
 # cache lookups, reproducible on other x86-64 CPUs with AVX-512. Without it the debate and judge
 # cells report cache misses (the matched protocols are unaffected).
 export OPENBLAS_CORETYPE="${OPENBLAS_CORETYPE:-SKYLAKEX}"
+# The same digits also depend on the number of OpenBLAS threads (found in the v5 runs). Every run
+# used one thread, except the v5 cells E and F, which used two; both are set explicitly below.
+export OPENBLAS_NUM_THREADS=1
 cd "$(dirname "$0")/.."
 # SHA-256 of the tarball: see README. -> data/cache/llm/{claude-sonnet-5-5, claude-haiku-5-5,
 #   datedgpt-instruct-scorer-v1, datedgpt-instruct-nameonly-scorer-v1}
@@ -88,6 +91,12 @@ tar xzf release/v4_controlled_haiku_cache.tar.gz
 export PACT_SKIP_RATIONALE=1     # the explanatory call of the technical specialist is not cached and never affects a position
 for R in $(seq -f "frontier_haiku_r%g" 2 11); do
   for p in ctrl_isolated_vote ctrl_shared_vote ctrl_isolated_judge ctrl_shared_judge ctrl_isolated_judge_views ctrl_shared_judge_views; do cell $R $p; done
+done
+# ---- pre-registration v5 (docs/preregistration_v5.md): the frozen debate adjudicator on the
+# controlled views (cells E, F). Responses: release/v5_debate_adjudicator_haiku_cache.tar.gz.
+tar xzf release/v5_debate_adjudicator_haiku_cache.tar.gz
+for R in $(seq -f "frontier_haiku_r%g" 2 11); do
+  for p in ctrl_isolated_debate ctrl_shared_debate; do OPENBLAS_NUM_THREADS=2 cell $R $p; done
 done
 python -m scripts.analyze_controlled --group haiku
 python -m scripts.analyze_cost_assumptions

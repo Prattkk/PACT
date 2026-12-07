@@ -112,3 +112,30 @@ replies. The replay must reproduce the saved returns.
 
 Contamination of Claude by the 2022-2024 window, as in v4. One model. The elements of format
 and pipeline named in section 3 are not separated.
+
+---
+
+## Execution record and deviations (added 7 December 2026, after the runs; the plan above is unchanged)
+
+1. **Concurrent calls.** The adjudicator calls were issued concurrently by
+   `scripts/prewarm_ctrl_debate.py` (same prompts, client, run tags and token budget); each cell
+   was then built by the standard runner from the response cache. A first sequential launch of run
+   `r2` was stopped after 93 calls; those responses are part of the cache and are used.
+2. **Shared prompts in run `r2`.** E and F send the same prompt for an instrument-week when its
+   isolated and communicating revised views coincide. In run `r2` both cells' calls were issued at
+   the same time, so 124 shared prompts were requested twice; the response written last is the
+   one both cells use. From `r3` on, E was completed first and F reused the shared responses.
+3. **Thread count of the linear-algebra library.** The v5 runs were launched from an environment
+   in which OpenBLAS used two threads; every earlier run used one. The GARCH factor's last digits
+   depend on the thread count as well as on the OpenBLAS kernel. On about 60% of instrument-weeks
+   (936 of 1,570 adjudicator prompts in run `r2` of cell E) the payload therefore differs from
+   what a single-threaded run would send, in the eighth or a later significant digit of that one
+   factor. Section 2's statement that the factor values are those the list judge of cell B sees
+   holds up to that digit. The cells were not rerun. The reproduction script and the offline
+   replay set two threads for E and F and one thread for every other cell
+   (`OPENBLAS_NUM_THREADS`; `BLAS_THREADS` in `scripts/analyze_controlled.py`), which reproduces
+   all prompts exactly.
+4. **Cost.** 28,284 API calls, 8.10 USD from recorded token usage. The projection after run `r2`
+   was 8.6 USD, below the 10 USD limit, so both cells were run for all ten runs.
+5. **Calls.** No call failed. Unparseable adjudicator replies (position flat): four in E (runs
+   `r2`, `r7`, `r9`, `r10`), none in F.

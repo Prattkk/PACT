@@ -19,6 +19,7 @@ import json
 
 import numpy as np
 import pandas as pd
+from threadpoolctl import threadpool_limits
 
 from backtest.engine import BacktestConfig, run_backtest
 from data.universe import TRADEABLE_SYMBOLS
@@ -50,6 +51,11 @@ PRINCIPAL_V5 = ("E-A", "E-B")
 GROUPS = {"sonnet": [f"frontier_r{k}" for k in range(2, 7)],
           "haiku": [f"frontier_haiku_r{k}" for k in range(2, 12)]}
 MARGIN, ANN = 0.20, np.sqrt(252)
+# The GARCH factor that enters judge and adjudicator prompts at full precision depends, in its last
+# digits, on the number of OpenBLAS threads as well as on the OpenBLAS kernel. All cells were run
+# with one thread except the v5 cells E and F, which were run with two (docs/preregistration_v5.md,
+# deviations). An offline replay must use the thread count of the original run to find the responses.
+BLAS_THREADS = {"ctrl_isolated_debate": 2, "ctrl_shared_debate": 2}
 
 
 def _sr(x: np.ndarray) -> np.ndarray:
@@ -164,8 +170,9 @@ def replay(regime: str, key: str, w: str) -> dict:
         rec["final"][as_of] = {v.instrument: v.direction for v in r.final_views}
         return r
     proto._revise, proto.run = rev, run
-    res = run_backtest(proto, TRADEABLE_SYMBOLS, BacktestConfig(
-        start=start, end=end, rebalance_freq=cfg["backtest"]["rebalance_freq"], portfolio=PortfolioConfig()))
+    with threadpool_limits(limits=BLAS_THREADS.get(key, 1), user_api="blas"):
+        res = run_backtest(proto, TRADEABLE_SYMBOLS, BacktestConfig(
+            start=start, end=end, rebalance_freq=cfg["backtest"]["rebalance_freq"], portfolio=PortfolioConfig()))
     fails = sum(v for k, v in res.metadata.get("llm_stats", {}).items() if k.endswith(":call_failed"))
     if fails:
         raise RuntimeError(f"{key}: {fails} calls missing from the cache")

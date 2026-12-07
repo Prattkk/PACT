@@ -411,7 +411,12 @@ def main() -> None:
                ("C-A", r"C$-$A: communication, vote fixed", False),
                ("B-Bv", r"B$-$B$'$: factors shown to the judge", False),
                ("Dv-Bv", r"D$'-$B$'$: communication, views-only judge", False),
-               ("interaction", r"(D$-$B)$-$(C$-$A)", False)]
+               ("interaction", r"(D$-$B)$-$(C$-$A)", False),
+               # pre-registration v5: frozen debate adjudicator on the controlled views
+               ("E-A", r"E$-$A: debate judge vs vote", True),
+               ("E-B", r"E$-$B: debate judge vs list judge B", True),
+               ("F-E", r"F$-$E: communication, debate judge", False),
+               ("F-C", None, False), ("Deb-Ens", None, False), ("pipeline", None, False)]
     cgroups = [(g, J(f"controlled_{g}")) for g in ("sonnet", "haiku")]
     cgroups = [(g, c) for g, c in cgroups if c]
     if cgroups:
@@ -432,6 +437,10 @@ def main() -> None:
                     N[k + ".simlo"], N[k + ".simhi"] = num(r["simlo"]), num(r["simhi"])
                 cells += [num(r["diff"]), f"{r['npos']}/{r['nruns']}", ci(r["lo"], r["hi"]),
                           verdict(r["cls"], r.get("simlo") if principal else None)]
+            if lab is None or all(x == "--" for x in cells):     # numbers only, or cells not run
+                continue
+            if name == "E-A":
+                rows.append(r"\midrule")
             rows.append(lab + " & " + " & ".join(cells) + r" \\")
             if name == "Bv-A":
                 rows.append(r"\midrule")
@@ -453,6 +462,23 @@ def main() -> None:
                 N[f"cc.{g}.identical"] = "yes" if (m["identical_revisions_A_B"] and m["identical_revisions_C_D"]
                                                    and m["identical_first_pass"]) else "NO"
                 N[f"cc.{g}.replay"] = f"{max(m['replay_max_abs_diff'].values()):.1e}"
+            m5 = c.get("mechanisms_v5")
+            if m5:
+                for kk, v in m5["final_direction_differs"].items():
+                    N[f"cc.{g}.vfive.finaldiff.{kk.replace('-', '')}"] = pct(v, 1)
+                for cl, v in m5["follows_unanimous"].items():
+                    N[f"cc.{g}.vfive.follow.{cl}"] = pct(v, 0)
+                for cl, v in m5["final_flat_share"].items():
+                    N[f"cc.{g}.vfive.flat.{cl}"] = pct(v, 0)
+                N[f"cc.{g}.vfive.split"] = pct(m5["split_share"], 0)
+                for cl, v in m5["differs_from_vote_when_split"].items():
+                    N[f"cc.{g}.vfive.splitdiff.{cl}"] = pct(v, 0)
+                N[f"cc.{g}.vfive.identical"] = "yes" if (m5["identical_revisions_A_E"] and m5["identical_revisions_C_F"]) else "NO"
+                N[f"cc.{g}.vfive.replay"] = f"{max(m5['replay_max_abs_diff'].values()):.1e}"
+                pr = c["mechanisms_v5_per_run"]
+                N[f"cc.{g}.vfive.ncalls"] = f"{sum(x['adjudicator_calls'][k] for x in pr for k in 'EF'):,}".replace(",", "{,}")
+                N[f"cc.{g}.vfive.nunparse"] = str(sum(x["unparseable_or_failed"][k].get("ctrl_debate_adjudicator:unparseable", 0)
+                                                      for x in pr for k in "EF"))
     ca = J("cost_assumptions")
     if ca:
         N["costsens.nchanges"] = str(ca["n_changes"])

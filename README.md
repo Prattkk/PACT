@@ -194,6 +194,20 @@ from a launch that was stopped and restarted under the pinned numerical kernel (
 are not used by any cell. The 60 cells are listed with value hashes in `docs/run_manifest_v4.json`.
 The Sonnet version of the controlled experiment was not run.
 
+### Follow-up: the frozen debate adjudicator on the controlled views (pre-registration v5)
+
+Plan `docs/preregistration_v5.md`, committed (with the cells, tests and analysis code) before the
+runs; its last section records how the runs were executed and three deviations.
+
+| Analysis | Script | Output |
+|---|---|---|
+| Cells E `ctrl_isolated_debate` and F `ctrl_shared_debate`: the debate adjudicator of `coordination/debate.py` applied to the controlled specialists' revised views, Claude Haiku 5.5, ten runs | `run_ablation_matrix --protocol ctrl_*_debate` (optionally after `prewarm_ctrl_debate`), `analyze_controlled --group haiku` | `results/tables/controlled_haiku.json` (contrasts E-A, E-B, F-E, F-C, pipeline; `mechanisms_v5`) |
+
+Responses: `release/v5_debate_adjudicator_haiku_cache.tar.gz` (28,160 Haiku responses; SHA-256
+`d7b3955449b4eab51dcbcf372bfec65fdcbec9c61044b1377b3b16250c2e2b4d`). The 20 cells are listed with
+value hashes in `docs/run_manifest_v5.json`. These cells were run with two OpenBLAS threads and
+must be reproduced with two (next section).
+
 ### Numerical environment (found in the December 2026 revision)
 
 The technical specialist's GARCH(1,1) volatility forecast enters the debate and judge prompts at
@@ -202,7 +216,11 @@ full precision. Its last digits depend on the OpenBLAS kernel the CPU selects (f
 for SPY on 2022-03-04), so on a different CPU those prompts hash differently and the cached
 responses are not found. All reported runs used the SkylakeX kernel; `scripts/reproduce_paper.sh`
 now exports `OPENBLAS_CORETYPE=SKYLAKEX`, which reproduces the prompts on x86-64 CPUs with
-AVX-512. The matched protocols (ensemble, pipeline, placebo, conviction gate) and the revision
+AVX-512. The same digits also depend on the **number of OpenBLAS threads** (found in the v5
+runs): for QQQ on 2022-01-07 the forecast is `0.21850624203781177` with one thread and
+`0.218506240301525` with two. Every run used one thread, except the v5 cells E and F, which used
+two; the reproduction script sets `OPENBLAS_NUM_THREADS=1` and, for E and F,
+`OPENBLAS_NUM_THREADS=2`. The matched protocols (ensemble, pipeline, placebo, conviction gate) and the revision
 prompts of the controlled experiment do not contain this factor and are unaffected. Library
 versions of the December runs are in `docs/environment_v4.txt`. A future version should round
 factor values before they enter a prompt.
