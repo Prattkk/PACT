@@ -126,15 +126,21 @@ and pipeline named in section 3 are not separated.
    the same time, so 124 shared prompts were requested twice; the response written last is the
    one both cells use. From `r3` on, E was completed first and F reused the shared responses.
 3. **Thread count of the linear-algebra library.** The v5 runs were launched from an environment
-   in which OpenBLAS used two threads; every earlier run used one. The GARCH factor's last digits
-   depend on the thread count as well as on the OpenBLAS kernel. On about 60% of instrument-weeks
-   (936 of 1,570 adjudicator prompts in run `r2` of cell E) the payload therefore differs from
-   what a single-threaded run would send, in the eighth or a later significant digit of that one
-   factor. Section 2's statement that the factor values are those the list judge of cell B sees
-   holds up to that digit. The cells were not rerun. The reproduction script and the offline
-   replay set two threads for E and F and one thread for every other cell
-   (`OPENBLAS_NUM_THREADS`; `BLAS_THREADS` in `scripts/analyze_controlled.py`), which reproduces
-   all prompts exactly.
+   in which OpenBLAS used two threads; every earlier run used one. The GARCH factor depends on
+   the thread count as well as on the OpenBLAS kernel, because its optimiser does not always
+   converge to the same point. Over the 1,570 instrument-weeks, the one- and two-thread values
+   differ in 74%; the median relative difference where they differ is 1e-8, but it exceeds 1e-6
+   in 14% and 1e-4 in 2.0% of instrument-weeks, with a maximum of 21%
+   (`scripts/analyze_garch_threads.py`, `results/tables/garch_thread_sensitivity.json`).
+   936 of the 1,570 adjudicator prompts in run `r2` of cell E therefore differ from what a
+   single-threaded run would send. Section 2's statement that the factor values are those the
+   list judge of cell B sees does not hold for this one factor on those instrument-weeks. The
+   technical specialist's direction and conviction do not use the factor, and the revised views
+   of E and F are identical to those of A and C (checked by replay). The cells were not rerun,
+   so the contrast E - B changes this factor's values together with the adjudicator format. The
+   reproduction script and the offline replay set two threads for E and F and one thread for
+   every other cell (`OPENBLAS_NUM_THREADS`; `BLAS_THREADS` in `scripts/analyze_controlled.py`),
+   which reproduces all prompts exactly (checked in a fresh clone with only the released caches).
 4. **Cost.** 28,284 API calls, 8.10 USD from recorded token usage. The projection after run `r2`
    was 8.6 USD, below the 10 USD limit, so both cells were run for all ten runs.
 5. **Calls.** No call failed. Unparseable adjudicator replies (position flat): four in E (runs

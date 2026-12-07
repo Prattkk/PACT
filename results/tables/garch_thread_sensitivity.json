@@ -1,0 +1,9 @@
+{
+ "instrument_weeks": 1570,
+ "share_differing": 0.7388535031847133,
+ "max_rel_diff": 0.21148643888958477,
+ "median_rel_diff_when_differing": 9.916035101740554e-09,
+ "p99_rel_diff": 0.00021937793864926062,
+ "share_rel_diff_above_1e-6": 0.13630573248407643,
+ "share_rel_diff_above_1e-4": 0.019745222929936305
+}

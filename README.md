@@ -220,10 +220,15 @@ AVX-512. The same digits also depend on the **number of OpenBLAS threads** (foun
 runs): for QQQ on 2022-01-07 the forecast is `0.21850624203781177` with one thread and
 `0.218506240301525` with two. Every run used one thread, except the v5 cells E and F, which used
 two; the reproduction script sets `OPENBLAS_NUM_THREADS=1` and, for E and F,
-`OPENBLAS_NUM_THREADS=2`. The matched protocols (ensemble, pipeline, placebo, conviction gate) and the revision
+`OPENBLAS_NUM_THREADS=2`. The differences are not always in the last digits: the optimiser
+sometimes stops at a different point, so the one- and two-thread forecasts differ by more than
+1e-4 (relative) in 2.0% of instrument-weeks and by up to 21%
+(`python -m scripts.analyze_garch_threads`, `results/tables/garch_thread_sensitivity.json`).
+The technical specialist's direction and conviction do not use this factor. The matched protocols (ensemble, pipeline, placebo, conviction gate) and the revision
 prompts of the controlled experiment do not contain this factor and are unaffected. Library
 versions of the December runs are in `docs/environment_v4.txt`. A future version should round
-factor values before they enter a prompt.
+factor values before they enter a prompt and fit the GARCH model with a fixed starting point
+and tolerance.
 
 ## Reproducibility (spec §8)
 
