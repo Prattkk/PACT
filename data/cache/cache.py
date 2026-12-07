@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-CACHE_ROOT = Path(__file__).parent / "store"
+# PACT_DATA_CACHE_DIR selects a separate store for an evaluation window whose inputs were fetched
+# later (pre-registration v6: window d), so the released 2016-2024 inputs are never overwritten.
+CACHE_ROOT = Path(os.environ.get("PACT_DATA_CACHE_DIR") or Path(__file__).parent / "store")
 CACHE_ROOT.mkdir(parents=True, exist_ok=True)
 
 

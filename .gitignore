@@ -36,6 +36,7 @@ htmlcov/
 
 # Data caches (raw fetches and LLM responses) — too large / contain API content
 data/cache/store/
+data/cache/store_d/
 data/cache/llm/
 
 # Notebooks scratch

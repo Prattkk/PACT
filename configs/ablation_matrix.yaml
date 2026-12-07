@@ -52,6 +52,10 @@ window_c:           # pre-registration v2: unused period (all instruments have 4
   start: "2016-01-01"
   end:   "2021-12-31"
   alt_data: true
+window_d:           # pre-registration v6: after the training-data cutoff of Claude Haiku 5.5 and Sonnet 5.5 (June 2026)
+  start: "2026-07-01"
+  end:   "2026-12-04"
+  alt_data: true
 
 walk_forward:
   train_years: 3
