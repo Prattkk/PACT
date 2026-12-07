@@ -106,3 +106,64 @@ def test_views_only_judge_sees_exactly_the_votes_inputs():
         assert [set(e) for e in views["instruments"][sym]] == [{"agent", "direction", "conviction"}] * 5
         assert [{k: v for k, v in e.items() if k != "evidence"} for e in full["instruments"][sym]] == \
             views["instruments"][sym]
+
+
+class DebateLLM(FakeLLM):
+    """Revision calls get the list reply; adjudicator calls get one JSON object."""
+
+    def complete(self, *, system, user, max_tokens=0, **_):
+        if "adjudicator between bull and bear" in system:
+            self.calls.append((system, user, max_tokens))
+            r = type("R", (), {})()
+            r.text = json.dumps({"direction": 1, "conviction": 0.7, "rationale": "x"})
+            return r
+        return super().complete(system=system, user=user, max_tokens=max_tokens)
+
+
+class Fixed:
+    def __init__(self, decision):
+        self.decision = decision
+
+    def run(self, as_of):
+        return self.decision
+
+
+def test_debate_style_cells_send_the_frozen_adjudicator_calls():
+    from coordination.debate import DebateProtocol
+    for key, vote_key in (("ctrl_isolated_debate", "ctrl_isolated_vote"), ("ctrl_shared_debate", "ctrl_shared_vote")):
+        llm = DebateLLM()
+        p = CONTROLLED[key](_agents(), llm, U)
+        p.cross = Stub("cross_asset_transmission", 1)
+        res = p.run(date(2023, 3, 3))
+        revision, adjud = llm.calls[:4], llm.calls[4:]
+        assert revision == _run(vote_key)[0]                         # same revision prompts as the vote cell
+        assert len(adjud) == len(U)                                   # one adjudicator call per instrument
+        assert all(v.direction == 1 and v.conviction == 0.7 for v in res.final_views)
+        # the frozen debate protocol, given the same (revised) views, sends byte-identical calls
+        by_name = {d.agent_name: d for d in res.per_agent_decisions}
+        frozen_agents = {n: Fixed(by_name[n]) for n in ("macro_regime", "narrative_event", "cross_asset_transmission",
+                                                        "technical_trend", "fundamentals_carry", "risk_correlation")}
+        llm2 = DebateLLM()
+        DebateProtocol(frozen_agents, llm2, U).run(date(2023, 3, 3))
+        assert llm2.calls == adjud
+        payload = json.loads(adjud[0][1])
+        assert set(payload) == {"instrument", "as_of", "bull", "bear"}
+        assert {e["agent"] for e in payload["bull"] + payload["bear"]} == {
+            "macro_regime", "narrative_event", "cross_asset_transmission", "technical_trend", "fundamentals_carry"}
+
+
+def test_debate_style_cell_is_flat_without_views_or_on_unparseable_reply():
+    class Neutral(FakeLLM):
+        def complete(self, *, system, user, max_tokens=0, **_):
+            self.calls.append((system, user))
+            r = type("R", (), {})()
+            r.text = json.dumps([{"instrument": s, "direction": 0, "conviction": 0.0, "horizon": "1w"} for s in U])
+            return r
+    llm = Neutral()
+    agents = {k: Stub(k, 0) for k in _agents()}
+    p = CONTROLLED["ctrl_isolated_debate"](agents, llm, U)
+    p.cross = Stub("cross_asset_transmission", 0)
+    res = p.run(date(2023, 3, 3))
+    assert len(llm.calls) == 4 and all(v.direction == 0 for v in res.final_views)   # no adjudicator call
+    calls, res = _run("ctrl_isolated_debate")          # FakeLLM answers the adjudicator with a list: unparseable
+    assert len(calls) == 4 + len(U) and all(v.direction == 0 for v in res.final_views)

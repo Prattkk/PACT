@@ -12,6 +12,13 @@ compared with the vote under identical information:
     B' ctrl_isolated_judge_views   isolated revision      + views-only LLM judge
     D' ctrl_shared_judge_views     communicating revision + the same views-only judge
 
+Pre-registration v5 adds two cells that put the frozen debate adjudicator (coordination/debate.py:
+one call per instrument, specialists split into bull and bear sides, neutral views omitted, a
+flat position if the reply cannot be parsed) on top of the controlled specialists' revised views:
+
+    E ctrl_isolated_debate   isolated revision      + frozen debate adjudicator
+    F ctrl_shared_debate     communicating revision + the same adjudicator
+
 First pass (identical in all cells): the frozen macro, narrative, fundamentals and technical
 specialists, the risk agent, and the cross-asset specialist with its own market evidence
 (agents/cross_asset_market.py), which never sees other views in the first pass.
@@ -33,7 +40,7 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from agents._llm_helpers import tally, views_from_llm_or_anchor
+from agents._llm_helpers import parse_json_object, tally, views_from_llm_or_anchor
 from agents.base_agent import AgentDecision, InstrumentView
 from agents.cross_asset_market import CrossAssetMarketAgent
 from agents.portfolio_manager import conviction_weighted_vote
@@ -44,6 +51,8 @@ REVISED = ("macro_regime", "narrative_event", "fundamentals_carry", "cross_asset
 ROLE = {"macro_regime": "Macro Regime", "narrative_event": "Narrative/Event",
         "fundamentals_carry": "Fundamentals/Carry", "cross_asset_transmission": "Cross-Asset Market",
         "technical_trend": "Technical Trend"}
+DEBATE_ORDER = ("macro_regime", "narrative_event", "cross_asset_transmission", "technical_trend",
+                "fundamentals_carry")    # order of scripts._common.build_agents (frozen debate payload)
 HORIZON = {"macro_regime": "1q", "narrative_event": "1w", "fundamentals_carry": "1q",
            "cross_asset_transmission": "1m"}
 
@@ -71,6 +80,14 @@ JUDGE_VIEWS_PROMPT = (
     "-1|0|1, \"conviction\": 0..1, \"horizon\": \"1w\", \"rationale\": \"<=200 chars\"}."
 )
 
+# Verbatim copy of the frozen debate adjudicator's system prompt (coordination/debate.py);
+# tests/test_controlled.py checks that both protocols send the same prompt and payload layout.
+DEBATE_ADJUDICATOR_PROMPT = (
+    "You are an adjudicator between bull and bear analysts on one "
+    "instrument. Read both sides' factors, then emit one JSON object: "
+    '{"direction": -1|0|1, "conviction": 0..1, "rationale": str}.'
+)
+
 
 def _views(d: AgentDecision) -> dict[str, dict[str, float]]:
     return {v.instrument: {"direction": v.direction, "conviction": round(v.conviction, 3)} for v in d.views}
@@ -81,6 +98,7 @@ class ControlledProtocol(CoordinationProtocol):
     shared: bool = False
     judge: bool = False
     judge_evidence: bool = True      # False: the judge sees direction and conviction only (v4)
+    judge_style: str = "list"        # "debate": the frozen debate adjudicator, one call per instrument (v5)
 
     def __init__(self, agents, llm_client, universe: tuple[str, ...]):
         super().__init__(agents)
@@ -144,20 +162,67 @@ class ControlledProtocol(CoordinationProtocol):
             user_payload=payload, universe=self.universe,
             default_horizon="1w", anchor_views=vote, agent_name="ctrl_judge_parse", max_tokens=2000)
 
+    def _judge_debate(self, as_of: date, revised: dict[str, AgentDecision]) -> list[InstrumentView]:
+        """The frozen debate adjudicator (coordination/debate.py, one round) applied to the revised
+        views: same system prompt, payload layout, token budget and fallbacks."""
+        final = []
+        for sym in self.universe:
+            bull, bear = [], []
+            for n in DEBATE_ORDER:      # the frozen agent order, so the payload is laid out as in debate.py
+                d = revised[n]
+                v = d.view_for(sym)
+                if v is None:
+                    continue
+                if v.direction > 0:
+                    bull.append((d.agent_name, v))
+                elif v.direction < 0:
+                    bear.append((d.agent_name, v))
+            if not bull and not bear:
+                final.append(InstrumentView(instrument=sym, direction=0, conviction=0.0, horizon="1w",
+                                            rationale="deterministic adjudication: bulls=0, bears=0"))
+                continue
+            tally("ctrl_debate_adjudicator", "calls")
+            try:
+                payload = {
+                    "instrument": sym,
+                    "as_of": as_of.isoformat(),
+                    "bull": [{"agent": n, "direction": v.direction, "conviction": v.conviction,
+                              "factors": v.factors} for n, v in bull],
+                    "bear": [{"agent": n, "direction": v.direction, "conviction": v.conviction,
+                              "factors": v.factors} for n, v in bear],
+                }
+                resp = self.llm.complete(system=DEBATE_ADJUDICATOR_PROMPT,
+                                         user=json.dumps(payload, default=float), max_tokens=400)
+                obj = parse_json_object(resp.text)
+                if obj is None:
+                    raise ValueError("unparseable adjudicator output")
+                final.append(InstrumentView(instrument=sym, direction=int(obj.get("direction", 0)),
+                                            conviction=float(obj.get("conviction", 0.0)), horizon="1w",
+                                            rationale=str(obj.get("rationale", ""))))
+            except Exception as e:
+                self._record_failure("ctrl_debate_adjudicator", e)
+                tally("ctrl_debate_adjudicator", "unparseable" if isinstance(e, ValueError) else "call_failed")
+                final.append(InstrumentView(instrument=sym, direction=0, conviction=0.0, horizon="1w"))
+        return final
+
     def run(self, as_of: date) -> CoordinationResult:
         first = self._first_pass(as_of)
         revised = self._revise(as_of, first)
         vote = self._vote(revised)
-        final = self._judge(as_of, revised, vote) if (self.judge and self.llm is not None) else vote
+        if self.judge and self.llm is not None:
+            final = (self._judge_debate(as_of, revised) if self.judge_style == "debate"
+                     else self._judge(as_of, revised, vote))
+        else:
+            final = vote
         risk = self.agents["risk_correlation"].run(as_of)
         decisions = [revised[n] for n in (*FIRST_PASS, "cross_asset_transmission")] + [risk]
         return CoordinationResult(protocol=self.name, as_of=as_of, final_views=final,
                                   per_agent_decisions=decisions)
 
 
-def _cell(key: str, shared: bool, judge: bool, judge_evidence: bool = True):
+def _cell(key: str, shared: bool, judge: bool, judge_evidence: bool = True, judge_style: str = "list"):
     return type(key, (ControlledProtocol,), {"name": key, "shared": shared, "judge": judge,
-                                             "judge_evidence": judge_evidence})
+                                             "judge_evidence": judge_evidence, "judge_style": judge_style})
 
 
 CONTROLLED = {
@@ -167,4 +232,6 @@ CONTROLLED = {
     "ctrl_shared_judge": _cell("ctrl_shared_judge", True, True),
     "ctrl_isolated_judge_views": _cell("ctrl_isolated_judge_views", False, True, judge_evidence=False),
     "ctrl_shared_judge_views": _cell("ctrl_shared_judge_views", True, True, judge_evidence=False),
+    "ctrl_isolated_debate": _cell("ctrl_isolated_debate", False, True, judge_style="debate"),
+    "ctrl_shared_debate": _cell("ctrl_shared_debate", True, True, judge_style="debate"),
 }

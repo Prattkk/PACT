@@ -37,6 +37,16 @@ EXTRA_CELLS = {"Bv": "ctrl_isolated_judge_views", "Dv": "ctrl_shared_judge_views
 EXTRA_CONTRASTS = {"Bv-A": (("Bv", 1), ("A", -1)), "B-Bv": (("B", 1), ("Bv", -1)),
                    "Dv-Bv": (("Dv", 1), ("Bv", -1))}
 PRINCIPAL_V4 = ("D-B", "B-A", "Bv-A")
+# Pre-registration v5: the frozen debate adjudicator on the controlled specialists' revised views
+# (E isolated, F communicating), and the frozen debate and ensemble cells of the same runs, so that
+# the adjudicator's gain can be compared between the frozen and the controlled pipelines.
+V5_CELLS = {"E": "ctrl_isolated_debate", "F": "ctrl_shared_debate",
+            "Deb": "debate", "Ens": "independent_ensemble"}
+V5_CONTRASTS = {"E-A": (("E", 1), ("A", -1)), "E-B": (("E", 1), ("B", -1)),
+                "F-E": (("F", 1), ("E", -1)), "F-C": (("F", 1), ("C", -1)),
+                "Deb-Ens": (("Deb", 1), ("Ens", -1)),
+                "pipeline": (("Deb", 1), ("Ens", -1), ("E", -1), ("A", 1))}
+PRINCIPAL_V5 = ("E-A", "E-B")
 GROUPS = {"sonnet": [f"frontier_r{k}" for k in range(2, 7)],
           "haiku": [f"frontier_haiku_r{k}" for k in range(2, 12)]}
 MARGIN, ANN = 0.20, np.sqrt(252)
@@ -86,7 +96,7 @@ def contrasts_multirun(regimes: list[str], w: str, n_boot: int = 2000) -> dict:
     one common circular day-block resample to every run and cell, as in
     evaluation.statistical_tests.multirun_sharpe_diff; a contrast is the mean over drawn runs."""
     cells = dict(CELLS)
-    cells.update({k: c for k, c in EXTRA_CELLS.items()
+    cells.update({k: c for k, c in {**EXTRA_CELLS, **V5_CELLS}.items()
                   if all((RAW_DIR / f"{w}__{r}__{c}" / "excess_returns.parquet").exists() for r in regimes)})
     names = list(cells)
     frames = [pd.DataFrame({k: pd.read_parquet(RAW_DIR / f"{w}__{r}__{c}" / "excess_returns.parquet").iloc[:, 0]
@@ -98,10 +108,15 @@ def contrasts_multirun(regimes: list[str], w: str, n_boot: int = 2000) -> dict:
     R, _, n = X.shape
     sr = _sr(X)                                                          # (R, C)
     cons = dict(CONTRASTS)
-    cons.update({k: v for k, v in EXTRA_CONTRASTS.items() if all(c in cells for c, _ in v)})
+    cons.update({k: v for k, v in {**EXTRA_CONTRASTS, **V5_CONTRASTS}.items() if all(c in cells for c, _ in v)})
     principal = [c for c in PRINCIPAL_V4 if c in cons]
+    principal_v5 = [c for c in PRINCIPAL_V5 if c in cons]
+    # Bonferroni within each pre-registered family of principal contrasts (v4: three, v5: two)
+    a_fam = {c: 0.05 / len(principal) for c in principal}
+    a_fam.update({c: 0.05 / len(principal_v5) for c in principal_v5})
     a_sim = 0.05 / len(principal)
     out = {"runs": regimes, "cells": cells, "T": n, "n_boot": n_boot, "principal": principal,
+           "principal_v5": principal_v5, "simultaneous_level_v5": (1 - 0.05 / len(principal_v5)) if principal_v5 else None,
            "simultaneous_level": 1 - a_sim,
            "sharpe": {k: float(sr[:, j].mean()) for j, k in enumerate(names)},
            "sharpe_per_run": {k: [float(x) for x in sr[:, j]] for j, k in enumerate(names)}}
@@ -117,11 +132,12 @@ def contrasts_multirun(regimes: list[str], w: str, n_boot: int = 2000) -> dict:
             per_run = sum(s * sr[:, names.index(c)] for c, s in terms)
             obs = float(per_run.mean())
             d = sum(s * draws[:, names.index(c)] for c, s in terms)
-            lo95, hi95, lo90, hi90, slo, shi = np.quantile(d, [0.025, 0.975, 0.05, 0.95, a_sim / 2, 1 - a_sim / 2])
+            a_c = a_fam.get(name, a_sim)
+            lo95, hi95, lo90, hi90, slo, shi = np.quantile(d, [0.025, 0.975, 0.05, 0.95, a_c / 2, 1 - a_c / 2])
             res[name] = {"diff": obs, "lo": float(lo95), "hi": float(hi95), "lo90": float(lo90), "hi90": float(hi90),
                          "p": float(np.mean(np.abs(d - d.mean()) >= abs(obs))), "cls": _cls(lo95, hi95, lo90, hi90),
                          "npos": int((per_run > 0).sum()), "nruns": R, "per_run": [float(x) for x in per_run]}
-            if name in principal:
+            if name in a_fam:
                 res[name].update({"simlo": float(slo), "simhi": float(shi)})
         out[f"block{block}"] = res
     return out
@@ -211,6 +227,43 @@ def mechanisms(regime: str, w: str, extra: bool = False) -> dict:
     return out
 
 
+def mechanisms_v5(regime: str, w: str) -> dict:
+    """Pre-registration v5, descriptive: what the frozen debate adjudicator does with the controlled
+    specialists' revised views, against the vote (A, C) and the list judge (B) on the same views."""
+    cells = {**{k: CELLS[k] for k in "ABC"}, "E": V5_CELLS["E"], "F": V5_CELLS["F"]}
+    R = {k: replay(regime, c, w) for k, c in cells.items()}
+    dates = sorted(R["A"]["final"])
+
+    def share(f):
+        vals = [f(d, s) for d in dates for s in TRADEABLE_SYMBOLS]
+        vals = [v for v in vals if v is not None]
+        return float(np.mean(vals)) if vals else float("nan")
+
+    def split(d, s):        # True when the isolated revised views on (d, s) hold both a long and a short
+        dirs = {v[s][0] for v in R["A"]["revised"][d].values() if s in v}
+        return 1 in dirs and -1 in dirs
+    return {
+        "identical_revisions_A_E": all(R["A"]["revised"][d] == R["E"]["revised"][d] for d in dates),
+        "identical_revisions_C_F": all(R["C"]["revised"][d] == R["F"]["revised"][d] for d in dates),
+        "final_direction_differs": {f"{x}-{y}": share(lambda d, s, x=x, y=y: R[x]["final"][d][s] != R[y]["final"][d][s])
+                                    for x, y in (("E", "A"), ("E", "B"), ("B", "A"), ("F", "E"), ("F", "C"))},
+        "follows_unanimous": {k: share(lambda d, s, k=k: None if _unanimous(R[k]["revised"][d], s) is None
+                                       else float(R[k]["final"][d][s] == _unanimous(R[k]["revised"][d], s)))
+                              for k in R},
+        "final_flat_share": {k: share(lambda d, s, k=k: float(R[k]["final"][d][s] == 0)) for k in R},
+        "split_share": share(lambda d, s: float(split(d, s))),
+        # on instrument-weeks where the specialists are split: does the aggregator side with the vote?
+        "differs_from_vote_when_split": {k: share(lambda d, s, k=k: float(R[k]["final"][d][s] != R["A"]["final"][d][s])
+                                                  if split(d, s) else None) for k in ("B", "E")},
+        "mean_abs_net_calls": {k: float(np.mean([abs(sum(R[k]["final"][d].values())) for d in dates])) for k in R},
+        "replay_max_abs_diff": {k: R[k]["replay_max_abs_diff"] for k in R},
+        "unparseable_or_failed": {k: {s: v for s, v in R[k]["llm_stats"].items()
+                                      if s.endswith(("unparseable", "call_failed"))} for k in R},
+        "adjudicator_calls": {k: R[k]["llm_stats"].get("ctrl_debate_adjudicator:calls", 0) for k in ("E", "F")},
+        "n_decisions": len(dates),
+    }
+
+
 def _mean_mechanisms(per_run: list[dict]) -> dict:
     """Average numeric mechanism measures over runs; booleans must hold in every run."""
     out = {}
@@ -248,6 +301,15 @@ def main() -> None:
                 per_run.append(json.loads(f.read_text()))
             out["mechanisms"] = _mean_mechanisms(per_run)
             out["mechanisms_per_run"] = per_run
+            if "E" in out["contrasts"]["cells"]:
+                per_run5 = []
+                for r in regs:
+                    f = TABLES_DIR / f"_controlled_mechanisms_v5_{r}.json"
+                    if not f.exists():
+                        f.write_text(json.dumps(mechanisms_v5(r, a.window), indent=1, default=float))
+                    per_run5.append(json.loads(f.read_text()))
+                out["mechanisms_v5"] = _mean_mechanisms(per_run5)
+                out["mechanisms_v5_per_run"] = per_run5
         (TABLES_DIR / f"controlled_{a.group}.json").write_text(json.dumps(out, indent=1, default=float))
         print(json.dumps(out["contrasts"]["block21"], indent=1))
         return
