@@ -97,3 +97,16 @@ two ways, both automated and by the same AI assistant that ran them (not an inde
 
 The first replay attempt failed for the list-judge cell (157 cache misses per run) because it ran
 with two OpenBLAS threads; this is how the thread dependence described in the README was found.
+
+## Pre-registration v6 cells, window d (12 December 2026)
+
+Automated checks by the AI assistant that ran the cells (not an independent human):
+
+- **Offline replay in the working repository** (`scripts.analyze_postcutoff`): cells A, B, C, E, F
+  of all ten runs rebuilt from the response cache with 0 cache misses and saved returns
+  reproduced exactly; revised views of E and F identical to those of A and C.
+- **Fresh clone** at `00d7d53` with only `release/input_data_snapshot_window_d.tar.gz` and
+  `release/v6_postcutoff_haiku_cache.tar.gz` extracted, plus the private 2026 price snapshot:
+  all 13 cells of run `r3` rebuilt offline with one OpenBLAS thread and the SkylakeX kernel;
+  0 uncached calls, 0 failed input fetches, maximum absolute difference from the original
+  excess returns 0.0. The other nine runs were not rebuilt in the clone.
