@@ -101,6 +101,25 @@ done
 python -m scripts.analyze_controlled --group haiku
 python -m scripts.analyze_cost_assumptions
 for R in frontier_r2 frontier_haiku_r2; do python -m scripts.run_universe_sensitivity --regime $R; done
+
+# ---- pre-registration v6 (docs/preregistration_v6.md): the same comparisons after the training
+# cutoff (window d, July-December 2026). Optional: needs PX_D, the price snapshot frozen on
+# 7 December 2026 (hashes in docs/inputs_window_d.json; Yahoo prices are not redistributed).
+# Inputs: release/input_data_snapshot_window_d.tar.gz; responses: release/v6_postcutoff_haiku_cache.tar.gz.
+if [ -n "${PX_D:-}" ]; then
+  tar xzf release/input_data_snapshot_window_d.tar.gz     # -> data/cache/store_d, data/cache/gdelt_days
+  tar xzf release/v6_postcutoff_haiku_cache.tar.gz
+  (
+    export PACT_PX_DIR="$PX_D" PACT_DATA_CACHE_DIR="$PWD/data/cache/store_d"
+    for R in $(seq -f "frontier_haiku_r%g" 2 11); do
+      for p in $M debate ctrl_isolated_vote ctrl_isolated_judge ctrl_isolated_judge_views ctrl_shared_vote \
+               ctrl_shared_judge ctrl_shared_judge_views ctrl_isolated_debate ctrl_shared_debate; do
+        python -m scripts.run_ablation_matrix --window d --regime $R --protocol $p --altdata --offline-llm
+      done
+    done
+    python -m scripts.analyze_postcutoff
+  )
+fi
 unset PACT_SKIP_RATIONALE
 
 python -m scripts.export_v2                # -> results/paper_tex/ (numbers_v2.tex, tab_main2/unused/cost2, fig_flow.pdf)

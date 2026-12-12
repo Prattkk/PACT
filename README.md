@@ -208,6 +208,25 @@ Responses: `release/v5_debate_adjudicator_haiku_cache.tar.gz` (28,160 Haiku resp
 value hashes in `docs/run_manifest_v5.json`. These cells were run with two OpenBLAS threads and
 must be reproduced with two (next section).
 
+### After the training cutoff (pre-registration v6)
+
+Plan `docs/preregistration_v6.md`, committed before any run on the window; its last section
+records the execution and the outcome. Window d is 1 July to 4 December 2026, after the June 2026
+training-data cutoff of Claude Haiku 5.5 and Sonnet 5.5: 23 weekly decisions, 110 sessions.
+
+| Analysis | Script | Output |
+|---|---|---|
+| All matched protocols, the debate cell and the eight controlled cells, Claude Haiku 5.5, ten runs, window d | `run_ablation_matrix --window d` with `PACT_PX_DIR` set to the 2026 price snapshot and `PACT_DATA_CACHE_DIR=data/cache/store_d`; `analyze_postcutoff` | `results/tables/postcutoff_haiku.json` |
+
+Responses: `release/v6_postcutoff_haiku_cache.tar.gz` (10,212 Haiku responses; SHA-256
+`b089c6c7a4074b0c746a65596ed361d7b01ab12a02e98eefa5a2a43f1590a6cc`). Inputs other than prices:
+`release/input_data_snapshot_window_d.tar.gz` (SHA-256
+`620f903b1e3b1b5f787a07715a468e8dbabf650f931fc31c5a1eced87b5a8aea`); hashes of every input,
+including the 18 price files, are in `docs/inputs_window_d.json`. The EIA series comes from EIA's
+public spreadsheet (`scripts/fetch_eia_public.py`, checked against all cached API values). Cells
+are listed in `docs/run_manifest_v6.json`. `scripts/reproduce_paper.sh` rebuilds this window
+when `PX_D` points to the price snapshot.
+
 ### Numerical environment (found in the December 2026 revision)
 
 The technical specialist's GARCH(1,1) volatility forecast enters the debate and judge prompts at

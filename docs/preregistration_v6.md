@@ -86,3 +86,34 @@ saved returns.
 
 One model and one five-month period. A model whose cutoff precedes a longer period (for example
 Claude Haiku 4.5, cutoff July 2025) would give a stronger test and was not run for cost.
+
+---
+
+## Execution record and deviations (added 12 December 2026, after the runs; the plan above is unchanged)
+
+1. **Inputs.** Prices, GDELT, NOAA, blockchain.info and EIA inputs were fetched on 7 December
+   2026 as planned. The FRED/ALFRED first-release series were fetched on 12 December 2026, when
+   an API key became available; they include releases published after 4 December, which the
+   pipeline uses only from their release date. Hashes of all inputs were committed before the
+   runs (`docs/inputs_window_d.json`, commit `0d5cf57`). A dry run without a model confirmed that
+   no input fetch failed.
+2. **Runs.** All 130 cells (13 per run, ten runs) were run on 12 December 2026 with one
+   OpenBLAS thread. No API call failed and no input fetch failed; 25 replies could not be parsed
+   (none of them from the debate adjudicator of E and F). Cost from recorded token usage:
+   0.47 USD after run `r2` (projection 4.7 USD, below the 12 USD limit, so no cell was
+   dropped) and 4.78 USD in total for 10,216 calls.
+3. **Interval width.** Section 3 expected intervals about 2.6 times wider than in 2022-2024
+   (the square root of the ratio of sample lengths). The observed ratio for the controlled
+   contrasts is 2.5 to 5.7.
+4. **Outcome by the rules of section 4** (21-session blocks; `results/tables/postcutoff_haiku.json`).
+   - Communication: none of the eight contrasts is an improvement, so the claim is not
+     contradicted. Conviction gate - ensemble is equivalent (inconclusive with 5-session
+     blocks); F - E excludes a gain; the other six are inconclusive.
+   - Judge format: E - B = -0.36, 95% interval [-1.45, 1.16], inconclusive. The format
+     hypothesis is not confirmed. The predicted signs do not hold: E - A = -0.55 (positive in
+     0 of 10 runs), E - B negative (positive in 2 of 10); B' - A = -0.19, as predicted.
+     Debate - ensemble = -0.05 (positive in 4 of 10 runs).
+   - Consistency: every 2022-2024 estimate lies inside its window-d 95% interval with 21- and
+     5-session blocks; with 42-session blocks those of F - E, E - A and F - C do not.
+   - Offline replay of A, B, C, E, F in all ten runs: 0 cache misses, saved returns reproduced
+     exactly, revised views of E and F identical to those of A and C.

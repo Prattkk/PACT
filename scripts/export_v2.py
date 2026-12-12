@@ -82,6 +82,69 @@ def sr(x):
     return float(x.mean() / x.std() * np.sqrt(252)) if x.std() > 0 else float("nan")
 
 
+def _export_postcutoff(out, N):
+    """Pre-registration v6: numbers and table for the post-cutoff window."""
+    # ---- pre-registration v6: the comparisons after the training cutoff (window d)
+    pcf = TABLES_DIR / "postcutoff_haiku.json"
+    if not pcf.exists():
+        return
+    if True:
+        pc = json.loads(pcf.read_text())
+        b = pc["block21"]
+        N["pc.T"] = str(pc["T"])
+        N["pc.ndecisions"] = str(int(pc["mechanisms_per_run"][0]["n_decisions"])) if "mechanisms_per_run" in pc else "23"
+        for pc_cell, v in pc["sharpe"].items():
+            N[f"pc.sr.{pc_cell}"] = num(v)
+        labels = [("Pip-Ens", "Pipeline vs ensemble"), ("Pla-Ens", "Placebo vs ensemble"), ("Pip-Pla", "Pipeline vs placebo"),
+                  ("Gate-Ens", "Conviction gate vs ensemble"), ("C-A", "C$-$A: communication, vote"),
+                  ("D-B", "D$-$B: communication, list judge"), ("Dv-Bv", "D$'-$B$'$: communication, views-only judge"),
+                  ("F-E", "F$-$E: communication, debate judge"), (None, None),
+                  ("E-B", "E$-$B: debate judge vs list judge B"), ("E-A", "E$-$A: debate judge vs vote"),
+                  ("Deb-Ens", "Debate judge vs ensemble"), ("B-A", "B$-$A: list judge vs vote"),
+                  ("Bv-A", "B$'-$A: views-only judge vs vote"), ("F-C", "F$-$C: debate judge vs vote, communicating")]
+        rows = []
+        for key, lab in labels:
+            if key is None:
+                rows.append(r"\midrule")
+                continue
+            r = b[key]
+            k = key.replace("-", "")
+            N[f"pc.{k}.diff"], N[f"pc.{k}.lo"], N[f"pc.{k}.hi"] = num(r["diff"]), num(r["lo"]), num(r["hi"])
+            N[f"pc.{k}.ref"], N[f"pc.{k}.npos"] = num(r["ref_2022_2024"]), str(r["npos"])
+            N[f"pc.{k}.cls"] = verdict(r["cls"], r["lo"] if key == pc["principal"] else None)
+            N[f"pc.{k}.consistent"] = "yes" if r["consistent"] else "no"
+            N[f"pc.{k}.stable"] = "yes" if all(pc[f"block{x}"][key]["cls"] == r["cls"] for x in (5, 42)) else "no"
+            rows.append(f"{lab} & {num(r['ref_2022_2024'])} & {num(r['diff'])} & {r['npos']}/{r['nruns']} & {ci(r['lo'], r['hi'])} & "
+                        f"{verdict(r['cls'], r['lo'] if key == pc['principal'] else None)}"
+                        + ("" if r["consistent"] else r"$^{\dagger}$") + r" \\")
+        (out / "tab_postcutoff.tex").write_text("\n".join(rows) + "\n")
+        # compact two-block layout for the paper: communication contrasts left, adjudication right
+        short = {"Pip-Ens": "Pipeline $-$ ens.", "Pla-Ens": "Placebo $-$ ens.", "Pip-Pla": "Pipeline $-$ plac.",
+                 "Gate-Ens": "Gate $-$ ens.", "C-A": "C$-$A", "D-B": "D$-$B", "Dv-Bv": "D$'-$B$'$", "F-E": "F$-$E",
+                 "E-B": "E$-$B", "E-A": "E$-$A", "Deb-Ens": "Debate $-$ ens.", "B-A": "B$-$A", "Bv-A": "B$'-$A", "F-C": "F$-$C"}
+        left = ["Pip-Ens", "Pla-Ens", "Pip-Pla", "Gate-Ens", "C-A", "D-B", "Dv-Bv", "F-E"]
+        right = ["E-B", "E-A", "Deb-Ens", "B-A", "Bv-A", "F-C"]
+
+        def half(key):
+            if key is None:
+                return " & & & & "
+            r = b[key]
+            return f"{short[key]} & {num(r['ref_2022_2024'])} & {num(r['diff'])} & {r['npos']} & {ci(r['lo'], r['hi'])}"
+        rows2 = [half(left[i]) + " & " + half(right[i] if i < len(right) else None) + r" \\" for i in range(len(left))]
+        (out / "tab_postcutoff2.tex").write_text("\n".join(rows2) + "\n")
+        sm = pc["summary"]
+        N["pc.ncommimprove"] = str(len(sm["communication_improvements"]))
+        N["pc.ninconsistent"] = str(len(sm["inconsistent_with_2022_2024"]))
+        N["pc.samesign.comm"], N["pc.samesign.adj"] = sm["same_sign"]["communication"], sm["same_sign"]["adjudication"]
+        N["pc.formatconfirmed"] = "yes" if sm["format_hypothesis_confirmed"] else "no"
+        N["pc.formatsigns"] = "yes" if sm["format_signs_as_predicted"] else "no"
+        if "mechanisms_per_run" in pc:
+            pr = pc["mechanisms_per_run"]
+            for cl in ("A", "B", "E"):
+                N[f"pc.flat.{cl}"] = pct(float(np.mean([x["final_flat_share"][cl] for x in pr])), 0)
+            N["pc.replay"] = f"{max(max(x['replay_max_abs_diff'].values()) for x in pr):.1e}"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/paper_tex")
@@ -565,6 +628,8 @@ def main() -> None:
             d = int(round(e["true"] * 100))
             for f, v in (("cov", e["coverage95"]), ("I", e["rate_I"]), ("E", e["rate_E"]), ("X", e["rate_X"])):
                 N[f"cal.R1.d{d:+d}.{f}"] = pct(v, 1)
+
+    _export_postcutoff(out, N)
 
     (out / "numbers_v2.tex").write_text("".join(f"\\pactdef{{{k}}}{{{v}}}\n" for k, v in sorted(N.items())))
     print(f"{len(N)} numbers; files in {out}")
