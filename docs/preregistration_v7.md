@@ -80,3 +80,24 @@ of it, and that this is an older and smaller model than those of the main experi
 - If the model is withdrawn before the runs finish, the completed runs are reported as they
   are, with their number.
 - Windows are not changed after the runs, and results are reported whatever their direction.
+
+---
+
+## Execution record (in progress, 13 December 2026; the plan above is unchanged)
+
+1. **Concurrent calls.** After a first sequential launch proved slow (about 6.5 s per call), the
+   calls of each cell were issued concurrently, layer by layer, with `scripts/prewarm_layers.py`
+   (same prompts, client, run tags and token budget); each cell was then built by the standard
+   runner from the response cache with `--offline-llm`, which records any missing response.
+   No built cell has a missing response.
+2. **Cost check.** Run `haiku45_r2` of window e cost about 7.6 USD (0.107 USD per decision),
+   projecting to about 122 USD for the full design, below the 160 USD limit. No cell or run was
+   dropped.
+3. **Runs paused.** After 22,282 calls (about 81 USD) the API account ran out of credit. At
+   that point window e was complete for all five runs (30 cells) and window b was complete for
+   run `r2` (6 cells) and had only the ensemble cell for runs `r3` to `r6`. All jobs were
+   stopped before any cell could be built with missing responses. The remaining 20 window-b
+   cells will be run when credit is restored; responses already received are reused.
+4. **Seen so far.** Because window e was complete, its contrasts were computed while the
+   window-b runs were pending. The design, cells, windows and analysis were fixed before any
+   run and are not changed.

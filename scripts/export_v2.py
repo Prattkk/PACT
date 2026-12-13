@@ -145,6 +145,42 @@ def _export_postcutoff(out, N):
             N["pc.replay"] = f"{max(max(x['replay_max_abs_diff'].values()) for x in pr):.1e}"
 
 
+def _export_haiku45(out, N):
+    """Pre-registration v7: numbers and table for the Claude Haiku 4.5 test (in-sample and after its cutoff)."""
+    f = TABLES_DIR / "haiku45.json"
+    if not f.exists():
+        return
+    h = json.loads(f.read_text())
+    labels = [("E-A", "E$-$A: debate judge vs vote"), ("Deb-Ens", "Debate judge vs ensemble"),
+              ("E-B", "E$-$B: debate judge vs list judge B"), ("B-A", "B$-$A: list judge vs vote"),
+              ("Bv-A", "B$'-$A: views-only judge vs vote")]
+    rows = []
+    for w in ("b", "e"):
+        N[f"hf.T.{w}"] = str(h[w]["T"])
+        N[f"hf.nruns.{w}"] = str(len(h[w]["runs"]))
+        for cl, v in h[w]["sharpe"].items():
+            N[f"hf.sr.{w}.{cl}"] = num(v)
+    for key, lab in labels:
+        k_ = key.replace("-", "")
+        cells = []
+        for w in ("b", "e"):
+            r = h[w]["block21"][key]
+            sim = r.get("simlo")
+            N[f"hf.{w}.{k_}.diff"], N[f"hf.{w}.{k_}.lo"], N[f"hf.{w}.{k_}.hi"] = num(r["diff"]), num(r["lo"]), num(r["hi"])
+            N[f"hf.{w}.{k_}.npos"] = str(r["npos"])
+            N[f"hf.{w}.{k_}.cls"] = verdict(r["cls"], sim if sim is not None else (r["lo"] if r["cls"] == "I" else None))
+            N[f"hf.{w}.{k_}.stable"] = "yes" if all(h[w][f"block{x}"][key]["cls"] == r["cls"] for x in (5, 63)) else "no"
+            cells += [num(r["diff"]), f"{r['npos']}/{r['nruns']}", ci(r["lo"], r["hi"])]
+        rows.append(lab + " & " + " & ".join(cells) + r" \\")
+    (out / "tab_haiku45.tex").write_text("\n".join(rows) + "\n")
+    for key, r in h["in_sample_minus_post_cutoff"]["block21"].items():
+        k_ = key.replace("-", "")
+        N[f"hf.delta.{k_}.diff"], N[f"hf.delta.{k_}.lo"], N[f"hf.delta.{k_}.hi"] = num(r["diff"]), num(r["lo"]), num(r["hi"])
+        N[f"hf.delta.{k_}.excl"] = "yes" if r["excludes_zero"] else "no"
+    for key, v in h["summary"]["outcome"].items():
+        N[f"hf.outcome.{key.replace('-', '')}"] = v[0]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/paper_tex")
@@ -630,6 +666,7 @@ def main() -> None:
                 N[f"cal.R1.d{d:+d}.{f}"] = pct(v, 1)
 
     _export_postcutoff(out, N)
+    _export_haiku45(out, N)
 
     (out / "numbers_v2.tex").write_text("".join(f"\\pactdef{{{k}}}{{{v}}}\n" for k, v in sorted(N.items())))
     print(f"{len(N)} numbers; files in {out}")
