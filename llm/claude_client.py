@@ -55,6 +55,12 @@ def thinking_config(model: str) -> dict:
 
 
 EFFORT = os.environ.get("PACT_CLAUDE_EFFORT", "low")
+
+
+def effort_for(model: str) -> str | None:
+    """Output effort sent with a request; None for models that reject the parameter
+    (Claude Haiku 4.5, used in pre-registration v7)."""
+    return None if model.startswith("claude-haiku-4-5") else EFFORT
 # Thinking tokens share max_tokens, so short requests get a floor; billing is
 # per token used, and prompts still ask for short answers.
 MIN_MAX_TOKENS = 4096
@@ -95,7 +101,7 @@ class ClaudeClient(LLMClient):
             messages=[{"role": "user", "content": user}],
             max_tokens=max(max_tokens, MIN_MAX_TOKENS),
             thinking=thinking_config(self.model),
-            output_config={"effort": EFFORT},
+            **({"output_config": {"effort": effort_for(self.model)}} if effort_for(self.model) else {}),
         )
 
     def complete(
@@ -108,7 +114,7 @@ class ClaudeClient(LLMClient):
         max_tokens: int = 2048,
     ) -> LLMResponse:
         # temperature is accepted for interface parity but cannot be sent
-        canonical = canonicalize_prompt(system=system, user=user, model=f"{self.model}|effort={EFFORT}|thinking={thinking_config(self.model)['type']}"
+        canonical = canonicalize_prompt(system=system, user=user, model=f"{self.model}|effort={effort_for(self.model) or 'none'}|thinking={thinking_config(self.model)['type']}"
                                         + (f"|run={self.run_tag}" if self.run_tag else ""),
                                         temperature=None, seed=None)
         h = prompt_hash(canonical)
@@ -135,7 +141,7 @@ class ClaudeClient(LLMClient):
             "finish_reason": getattr(msg, "stop_reason", None),
             "sampling": "API default (no temperature parameter)",
             "thinking": thinking_config(self.model)["type"],
-            "effort": EFFORT,
+            "effort": effort_for(self.model),
             "max_tokens_sent": max(max_tokens, MIN_MAX_TOKENS),
             "latency_s": round(time.monotonic() - t0, 3),
         }

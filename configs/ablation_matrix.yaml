@@ -56,6 +56,10 @@ window_d:           # pre-registration v6: after the training-data cutoff of Cla
   start: "2026-07-01"
   end:   "2026-12-04"
   alt_data: true
+window_e:           # pre-registration v7: after the training-data cutoff of Claude Haiku 4.5 (July 2025)
+  start: "2025-08-01"
+  end:   "2026-12-04"
+  alt_data: true
 
 walk_forward:
   train_years: 3

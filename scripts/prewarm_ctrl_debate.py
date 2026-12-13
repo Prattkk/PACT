@@ -51,7 +51,7 @@ class Recorder:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--regime", required=True)
-    ap.add_argument("--protocol", required=True, choices=("ctrl_isolated_debate", "ctrl_shared_debate"))
+    ap.add_argument("--protocol", required=True, choices=("ctrl_isolated_debate", "ctrl_shared_debate", "debate"))   # the frozen debate cell sends the same adjudicator calls
     ap.add_argument("--window", default="b")
     ap.add_argument("--threads", type=int, default=8)
     a = ap.parse_args()

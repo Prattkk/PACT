@@ -119,6 +119,8 @@ FRONTIER_REGIMES: dict[str, dict] = {
     "frontier_haiku": {"model": "claude-haiku-5-5"},
     "frontier_haiku_anon": {"model": "claude-haiku-5-5", "anonymize": True, "run_tag": "anon1"},
     **{f"frontier_haiku_r{k}": {"model": "claude-haiku-5-5", "run_tag": f"r{k}"} for k in range(2, 12)},
+    # pre-registration v7: Claude Haiku 4.5 (training-data cutoff July 2025), five runs
+    **{f"haiku45_r{k}": {"model": "claude-haiku-4-5-20251001", "run_tag": f"r{k}"} for k in range(2, 7)},
 }
 
 
